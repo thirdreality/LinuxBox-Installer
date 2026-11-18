@@ -138,11 +138,16 @@ if [ ! -e "${music_assistant_path}/bin/mass" ]; then
     ${python3_dir}/bin/python3 -m venv .
     source ${music_assistant_path}/bin/activate
 
+    # 与 hacore 一致：清华系镜像对 pip 返回 403，默认改用阿里，可用 PIP_INDEX_URL 覆盖；
+    # 用环境变量而不是 `pip3 config set`（后者写全局 ~/.config/pip/pip.conf，污染整机配置）。
+    PIP_MIRROR="${PIP_INDEX_URL:-https://mirrors.aliyun.com/pypi/simple/}"
+    PIP_MIRROR_HOST=$(echo "${PIP_MIRROR}" | awk -F[/:] '{print $4}')
+    print_info "pip index: ${PIP_MIRROR}"
     if [ $UV_INSTALLED == false ]; then
-        pip3 config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple/
-        pip3 config set install.trusted-host pypi.tuna.tsinghua.edu.cn
+        export PIP_INDEX_URL="${PIP_MIRROR}"
+        export PIP_TRUSTED_HOST="${PIP_MIRROR_HOST}"
     else
-        export UV_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple/
+        export UV_INDEX_URL="${PIP_MIRROR}"
         export UV_HTTP_TIMEOUT=300
     fi
 
@@ -214,7 +219,16 @@ if [ ! -e "${music_assistant_path}/bin/mass" ]; then
                 --find-links "https://wheels.home-assistant.io/musllinux/" \
                 "${wheel_file}" || { print_error "Failed to install music-assistant wheel"; exit 1; }
     fi
-    
+
+    # 安全修复：上游 2.9.9 在 wheel 元数据里写死了 pillow==12.2.0、certifi==2025.11.12，
+    # 两者都有已公开的高危/严重漏洞（pillow 需 >=12.3.0，certifi 需 >=2026.10.18）。
+    # 必须在装完 wheel 之后覆盖，否则会被 wheel 的依赖降回去；版本与 hacore 2026.10.4 一致。
+    # 之后 pip check 会提示 music-assistant 声明的版本不符，属预期。
+    ${UV_INSTALLED_COMMAND} --no-deps pillow==12.3.0 certifi==2026.10.23 || {
+        print_error "Failed to apply pillow/certifi security overrides"
+        exit 1
+    }
+
     # 清理下载的 wheel 文件
     rm -f "${wheel_file}"
 
