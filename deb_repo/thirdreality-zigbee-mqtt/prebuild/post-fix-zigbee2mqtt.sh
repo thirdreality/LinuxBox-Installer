@@ -231,8 +231,14 @@ configure_mosquitto() {
 }
 
 configure_zigbee2mqtt() {
-    if [ ! -f "$THIRDREALITY_CONF/configuration.yaml.default" ]; then
-        log "WARNING: Default zigbee2mqtt configuration template not found"
+    # BLZ is the default radio. The zigate template is kept only as a fallback
+    # for older images that still ship it.
+    local template="$THIRDREALITY_CONF/configuration_blz.yaml.default"
+    if [ ! -f "$template" ]; then
+        template="$THIRDREALITY_CONF/configuration_zigate.yaml.default"
+    fi
+    if [ ! -f "$template" ]; then
+        log "WARNING: No zigbee2mqtt configuration template found in $THIRDREALITY_CONF"
         return
     fi
 
@@ -242,15 +248,21 @@ configure_zigbee2mqtt() {
     fi
 
     if [ ! -f "$ZIGBEE2MQTT_DIR/configuration.yaml" ]; then
-        log "Installing zigbee2mqtt configuration"
-        cp "$THIRDREALITY_CONF/configuration.yaml.default" "$ZIGBEE2MQTT_DIR/configuration.yaml"
+        log "Installing zigbee2mqtt configuration from $(basename "$template")"
+        cp "$template" "$ZIGBEE2MQTT_DIR/configuration.yaml"
     else
         log "zigbee2mqtt configuration file already exists, skipping copy"
     fi
 
-    if [ -f "/usr/lib/node_modules/pnpm/bin/pnpm.cjs" ]; then
+    # pnpm ships bin/pnpm.mjs (executable) and bin/pnpm.cjs (a thin wrapper that
+    # is NOT executable). Linking /usr/bin/pnpm at the .cjs file makes every
+    # later `pnpm` call fail with "Permission denied", so prefer the .mjs entry
+    # point and only fall back to .cjs when it is actually executable.
+    if [ -x "/usr/lib/node_modules/pnpm/bin/pnpm.mjs" ]; then
+        ln -snf /usr/lib/node_modules/pnpm/bin/pnpm.mjs /usr/bin/pnpm
+    elif [ -x "/usr/lib/node_modules/pnpm/bin/pnpm.cjs" ]; then
         ln -snf /usr/lib/node_modules/pnpm/bin/pnpm.cjs /usr/bin/pnpm
-    fi    
+    fi
 }
 
 # Z2M >= 2.x requires advanced.enable_external_js to load data/external_converters/*.js
@@ -463,27 +475,28 @@ if [ -d "/mnt/R3Backup" ] && [ ! -f "/mnt/R3Backup/.enable-backup" ] && [ -f "/m
 fi
 
 if [ "$SKIP_AUTO_CONFIGRATION" = "false" ]; then
-    # Determine service action based on thirdreality-hacore installation and Home Assistant integration mode
+    # Determine service action based on thirdreality-hacore installation and Home
+    # Assistant integration mode.
+    #
+    # The configuration file is generated in BOTH modes: it is harmless when z2m
+    # stays disabled, and it means a later mode switch (done by the supervisor,
+    # which also creates the HA MQTT config entry) finds a ready-to-run config.
     if ! check_hacore_installed; then
-        if [ ! -f "$ZIGBEE2MQTT_DIR/configuration.yaml" ]; then
-            log "Installing zigbee2mqtt configuration"
-            cp "$THIRDREALITY_CONF/configuration_blz.yaml.default" "$ZIGBEE2MQTT_DIR/configuration.yaml"
-        else
-            log "INFO: Default zigbee2mqtt configuration already exists"
-        fi
-        # Standalone mode - enable and start services
+        # Standalone mode - enable and start services.
         # Start the local MQTT service to ensure zigbee2mqtt can start;
-        # if connecting to the MQTT server fails, zigbee2mqtt will fail to start
+        # if connecting to the MQTT server fails, zigbee2mqtt will fail to start.
         enable_and_start_services
         log "Post-installation completed successfully - services enabled for standalone mode"
     else
-        # hacore is installed - check Home Assistant integration mode
+        # hacore is installed. Zigbee is owned by Home Assistant (ZHA) by
+        # default, so zigbee2mqtt stays disabled. The supervisor switches the
+        # mode later (creating the HA MQTT config entry) and enables z2m then.
         if check_ha_integration_mode; then
-            # MQTT integration detected - enable and start services
+            # MQTT integration already present - the user is on the z2m stack.
             enable_and_start_services
             log "Post-installation completed successfully - services enabled for MQTT mode"
         else
-            # ZHA integration detected or no config found - disable services
+            # ZHA mode (or no integration yet) - keep z2m disabled.
             disable_services
             log "Post-installation completed successfully - services disabled for ZHA mode"
         fi

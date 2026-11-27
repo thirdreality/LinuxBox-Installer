@@ -1,5 +1,5 @@
 Package: thirdreality-zigbee-mqtt
-Version: 2.11.0-rc
+Version: 2.14.3-rc
 Section: utils
 Priority: optional
 Architecture: arm64

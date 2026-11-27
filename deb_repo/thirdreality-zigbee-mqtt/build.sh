@@ -154,19 +154,24 @@ if ! dpkg -l | grep -q "nodejs "; then
     
 fi
 
-if ! command -v pnpm >/dev/null 2>&1; then
-    print_info "Installing pnpm@10.18.3 (via China npm mirror)..."
+# `command -v pnpm` only proves the file exists, not that it runs: a broken
+# symlink (e.g. /usr/bin/pnpm -> bin/pnpm.cjs, which is not executable) makes
+# every pnpm call fail with "Permission denied". Probe the version instead.
+if ! pnpm --version >/dev/null 2>&1; then
+    print_info "Installing pnpm@11.26.0 (via China npm mirror)..."
     #npm install -g pnpm
     # Use a China-accessible registry; the default registry.npmjs.org times out here.
-    npm install -g pnpm@10.18.3 --registry=https://mirrors.tencent.com/npm/
+    # pnpm >= 11 is required: z2m 2.14.3 / herdsman 11.2.1 use the `allowBuilds`
+    # workspace key, which pnpm 10 does not understand.
+    npm install -g pnpm@11.26.0 --registry=https://mirrors.tencent.com/npm/
 fi
 
 print_info "node version should output V24.x, current: \e[1;31m $(node --version)\e[0m "
 
-print_info "npm version should output 10.X, current: \e[1;31m $(npm --version)\e[0m "
+print_info "npm version should output 11.X, current: \e[1;31m $(npm --version)\e[0m "
 #npm --version # Should output 9.X or 10.X
 
-print_info "pnpm version should output 10.X, current: \e[1;31m $(pnpm --version)\e[0m "
+print_info "pnpm version should output 11.X+, current: \e[1;31m $(pnpm --version)\e[0m "
 
 
 # node-gyp 默认从 nodejs.org 下载 Node 头文件，国内会 ETIMEDOUT，导致原生模块
@@ -233,12 +238,9 @@ if [ ! -d "/opt/zigbee2mqtt" ]; then
 
     print_info "Build zigbee-herdsman ..."
     mkdir -p /opt/zigbee-herdsman
-    git clone -b 3r_blz_10.0.8 https://github.com/thirdreality/zigbee-herdsman.git /opt/zigbee-herdsman
+    git clone -b 3r_blz_11.2.1 https://github.com/thirdreality/zigbee-herdsman.git /opt/zigbee-herdsman
 
     cd /opt/zigbee-herdsman
-    dirty_id=$(/usr/bin/git describe --dirty --always)
-    print_info "zigbee-herdsman dirty-id '$dirty_id'"
-    echo "zigbee-herdsman-dirty-id: $dirty_id" >> ${output_dir}/DEBIAN/control
     commit_id=$(git log -1 --format=%H)
     print_info "zigbee-herdsman commit-id '$commit_id'"
     echo "zigbee-herdsman-commit: $commit_id" >> ${output_dir}/DEBIAN/control
@@ -251,12 +253,9 @@ if [ ! -d "/opt/zigbee2mqtt" ]; then
     print_info "Build zigbee2mqtt ..."
     mkdir -p /opt/zigbee2mqtt
     #git clone --depth 1 https://github.com/Koenkk/zigbee2mqtt.git /opt/zigbee2mqtt
-    git clone -b 3r_blz_2.11.0 https://github.com/thirdreality/zigbee2mqtt.git /opt/zigbee2mqtt
+    git clone -b 3r_blz_2.14.3 https://github.com/thirdreality/zigbee2mqtt.git /opt/zigbee2mqtt
 
     cd /opt/zigbee2mqtt
-    dirty_id=$(/usr/bin/git describe --dirty --always)
-    print_info "zigbee2mqtt dirty-id '$dirty_id'"
-    echo "zigbee2mqtt-dirty-id: $dirty_id" >> ${output_dir}/DEBIAN/control
     commit_id=$(git log -1 --format=%H)
     print_info "zigbee2mqtt commit-id '$commit_id'"
     echo "zigbee2mqtt-commit: $commit_id" >> ${output_dir}/DEBIAN/control
@@ -272,17 +271,11 @@ if [ ! -d "/opt/zigbee2mqtt" ]; then
     cp ${current_dir}/prebuild/configuration_blz.yaml /opt/zigbee2mqtt/data/configuration_blz.yaml
 else
     cd /opt/zigbee-herdsman
-    dirty_id=$(/usr/bin/git describe --dirty --always 2>/dev/null || printf 'unknown')
-    print_info "zigbee-herdsman dirty-id '$dirty_id'"
-    echo "zigbee-herdsman-dirty-id: $dirty_id" >> ${output_dir}/DEBIAN/control
     commit_id=$(git log -1 --format=%H 2>/dev/null || printf 'unknown')
     print_info "zigbee-herdsman commit-id '$commit_id'"
     echo "zigbee-herdsman-commit: $commit_id" >> ${output_dir}/DEBIAN/control
 
     cd /opt/zigbee2mqtt
-    dirty_id=$(/usr/bin/git describe --dirty --always 2>/dev/null || printf 'unknown')
-    print_info "zigbee2mqtt dirty-id '$dirty_id'"
-    echo "zigbee2mqtt-dirty-id: $dirty_id" >> ${output_dir}/DEBIAN/control
     commit_id=$(git log -1 --format=%H 2>/dev/null || printf 'unknown')
     print_info "zigbee2mqtt commit-id '$commit_id'"
     echo "zigbee2mqtt-commit: $commit_id" >> ${output_dir}/DEBIAN/control        
