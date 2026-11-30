@@ -207,10 +207,9 @@ if [ ! -e "${home_assistant_path}/bin/hass" ]; then
 
     # Check it https://github.com/home-assistant/core/blob/master/script/hassfest/docker/Dockerfile
     ${UV_INSTALLED_COMMAND} \
-        stdlib-list==0.10.0 \
-        pipdeptree==2.26.1 \
-        tqdm==4.67.1 \
-        ruff==0.12.1 \
+        pipdeptree==4.2.9 \
+        tqdm==4.70.1 \
+        ruff==0.17.3 \
         PyTurboJPEG==1.8.3 \
         go2rtc-client==0.4.0 \
         ha-ffmpeg==3.2.2 \

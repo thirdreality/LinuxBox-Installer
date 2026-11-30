@@ -39,64 +39,27 @@ class HomeAssistantVersionSyncer:
                     # 这些包实际在 requirements.txt 中有版本定义
                 ]
             },
-            
-            # 从 requirements_all.txt 获取的包
+
+            # requirements_all.txt 是 build.sh 里所有依赖包的权威来源：
+            # 实测 build.sh 安装的 59 个依赖包全部能在这里找到，只有主包
+            # homeassistant 和 4 个 hassfest 工具例外。因此这里全量解析，
+            # 不再维护白名单（白名单漏项会让包版本静默漂移）。
             "requirements_all_packages": {
                 "type": "requirements_file",
-                "file": "requirements_all.txt", 
-                "packages": [
-                    "home-assistant-frontend",
-                    "music-assistant-client",
-                    "universal-silabs-flasher",
-                    "ha-silabs-firmware-client",
-                    "psutil-home-assistant",
-                    "python-otbr-api",
-                    "matter-python-client",
-                    "matter-ble-proxy",
-                    "pyroute2", 
-                    "zha",
-                    "zha-quirks",
-                    "ha-ffmpeg",
-                    "aiousbwatcher",
-                    "async-upnp-client",
-                    "aiodhcpwatcher",
-                    "aiodiscover",
-                    "hassil",
-                    "home-assistant-intents",
-                    "mutagen",
-                    "bleak",
-                    "bluetooth-adapters",
-                    "bluetooth-auto-recovery",
-                    "pymicro-vad",
-                    "pyspeex-noise",
-                    "PyTurboJPEG",
-                    "radios",
-                    "universal-silabs-flasher",
-                    "ha-silabs-firmware-client",
-                    "gTTS",
-                    "av",
-                    "go2rtc-client",
-                    "PyNaCl",
-                    "aioesphomeapi",
-                    "esphome-dashboard-api",
-                    "bleak-esphome",
-                    "paho-mqtt",
-                    "aioruuvigateway",
-                    "aioshelly",
-                    "ibeacon-ble",
-                    "kegtron-ble",
-                    "xiaomi-ble",
-                    "numpy",
-                    "pyotp",
-                    "PyQRCode",
-                    "pyatv",
-                    "PySwitchbot",
-                    "cached-ipaddress",
-                    "bluetooth-data-tools",
-                    "dbus-fast",
-                    "habluetooth",
-                    "file-read-backwards"
-                ]
+                "file": "requirements_all.txt",
+                "packages": None
+            },
+
+            # hassfest 工具链：只用于构建期，不影响运行时，但版本也应跟随 HA。
+            "requirements_test_packages": {
+                "type": "requirements_file",
+                "file": "requirements_test.txt",
+                "packages": ["pipdeptree", "tqdm"]
+            },
+            "requirements_test_pre_commit_packages": {
+                "type": "requirements_file",
+                "file": "requirements_test_pre_commit.txt",
+                "packages": ["ruff"]
             }
         }
         
@@ -160,55 +123,29 @@ class HomeAssistantVersionSyncer:
             print(f"❌ 获取 {file_path} 失败: {e}")
             return None
     
-    def parse_requirements_file(self, content, target_packages):
-        """解析 requirements 文件中的包版本"""
+    def parse_requirements_file(self, content, target_packages=None):
+        """解析 requirements 文件中的包版本
+
+        target_packages=None 表示全量解析（requirements_all.txt 是权威来源，
+        不需要白名单；白名单只会让漏掉的包静默漂移）。
+        """
         packages = {}
-        
+
         for line in content.split('\n'):
             line = line.strip()
             if not line or line.startswith('#'):
                 continue
-            
-            # 匹配包名和版本号
-            match = re.match(r'^([^=<>!~]+)(?:==|>=|<=|!=|~=)(.+)$', line)
+
+            # 去掉 extras（如 adb-shell[async]==0.4.4）和环境标记（; python_version<...）
+            line = line.split(';', 1)[0].strip()
+            match = re.match(r'^([A-Za-z0-9_.\-]+)(?:\[[^\]]*\])?(?:==|>=|<=|!=|~=)(.+)$', line)
             if match:
                 package_name = match.group(1).strip()
                 version = match.group(2).strip()
-                
-                if package_name in target_packages:
+
+                if target_packages is None or package_name in target_packages:
                     packages[package_name] = version
-        
-        return packages
 
-    def extract_dockerfile_package_section(self, dockerfile_content):
-        """从 Dockerfile 中提取整个包安装段"""
-        try:
-            pattern = r'(uv pip install[\s\S]*?)\n\n|\Z'
-            match = re.search(pattern, dockerfile_content)
-            if match:
-                package_section = match.group(1)
-                print("✅ 成功提取 Dockerfile 包安装段")
-                return package_section
-            print("❌ 无法从 Dockerfile 中提取包安装段")
-            return None
-        except Exception as e:
-            print(f"❌ 提取 Dockerfile 包安装段失败: {e}")
-            return None
-
-    def parse_packages_from_docker_section(self, dockerfile_section):
-        """解析 uv pip install 段中的逐个包版本，返回 dict(name->version)"""
-        packages = {}
-        if not dockerfile_section:
-            return packages
-        for line in dockerfile_section.split('\n'):
-            line = line.strip().rstrip('\\').strip()
-            if not line or line.startswith('uv pip install'):
-                continue
-            if line.startswith(('--no-build', '--no-cache', '-c ', '-r ')):
-                continue
-            m = re.match(r'^([A-Za-z0-9_.\-]+)==([^\s]+)$', line)
-            if m:
-                packages[m.group(1)] = m.group(2)
         return packages
 
     def get_all_versions(self, target_version):
@@ -234,19 +171,20 @@ class HomeAssistantVersionSyncer:
             req_packages = self.package_sources["requirements_packages"]["packages"]
             req_versions = self.parse_requirements_file(requirements_content, req_packages)
             all_versions.update(req_versions)
-        # 3. requirements_all.txt
+        # 3. requirements_all.txt（全量，权威来源）
         requirements_all_content = self.get_file_content(target_version, "requirements_all.txt")
         if requirements_all_content:
             req_all_packages = self.package_sources["requirements_all_packages"]["packages"]
             req_all_versions = self.parse_requirements_file(requirements_all_content, req_all_packages)
             all_versions.update(req_all_versions)
-        # 4. Dockerfile 段与逐包
-        dockerfile_content = self.get_file_content(target_version, "script/hassfest/docker/Dockerfile")
-        if dockerfile_content:
-            dockerfile_package_section = self.extract_dockerfile_package_section(dockerfile_content)
-            if dockerfile_package_section:
-                all_versions["dockerfile_package_section"] = dockerfile_package_section
-                all_versions["dockerfile_packages"] = self.parse_packages_from_docker_section(dockerfile_package_section)
+        # 4. hassfest 工具链（构建期用，不影响运行时）
+        for key in ("requirements_test_packages", "requirements_test_pre_commit_packages"):
+            src = self.package_sources[key]
+            content = self.get_file_content(target_version, src["file"])
+            if content:
+                all_versions.update(
+                    self.parse_requirements_file(content, src["packages"])
+                )
         return all_versions
     
     def backup_original_file(self):
@@ -338,11 +276,13 @@ class HomeAssistantVersionSyncer:
             
             # 更新 pip install 中的包版本
             for package_name, version in versions.items():
-                if package_name not in ["home_assistant", "home-assistant-frontend", "matter_server", "dockerfile_package_section", "dockerfile_packages"]:
+                if package_name not in ["home_assistant", "home-assistant-frontend", "matter_server"]:
                     # 处理带连字符的包名
                     pip_package_name = package_name.replace('_', '-')
-                    pattern = rf'{pip_package_name}==([^\s]+)'
-                    
+                    # 只替换字面版本号，不碰宏引用（如 matter-python-client=="$MATTERJS_..."）。
+                    # 版本号必须以数字开头，否则会匹配到 "$VAR" 并把它替换成硬编码。
+                    pattern = rf'{re.escape(pip_package_name)}==(\d[^\s]*)'
+
                     if re.search(pattern, updated_content):
                         updated_content = re.sub(
                             pattern,
@@ -351,35 +291,7 @@ class HomeAssistantVersionSyncer:
                         )
                         updated_count += 1
                         print(f"✅ 已更新 {pip_package_name}: {version}")
-            
-            # 更新 Dockerfile 包安装段（替换整个段）
-            if "dockerfile_package_section" in versions:
-                dockerfile_section = versions["dockerfile_package_section"]
-                
-                # 将 uv pip install 段转换为 python3 -m pip install 段
-                # 提取包列表部分
-                package_lines = []
-                for line in dockerfile_section.split('\n'):
-                    line = line.strip()
-                    if line and not line.startswith('uv pip install') and not line.startswith('--no-build') and not line.startswith('--no-cache') and not line.startswith('-c') and not line.startswith('-r') and not line.startswith('\\'):
-                        # 这是包行，格式如: stdlib-list==0.10.0
-                        if '==' in line:
-                            package_lines.append(f"        {line}")
-                
-                if package_lines:
-                    # 构建新的包安装段，添加一个空行
-                    new_package_section = f"""    python3 -m pip install \\
-{chr(10).join(package_lines)}
-"""
-                    
-                    # 查找并替换现有的包安装部分
-                    pattern = r'(    python3 -m pip install \\\n(?:        [^\n]+\n)+)'
-                    
-                    if re.search(pattern, updated_content):
-                        updated_content = re.sub(pattern, new_package_section, updated_content)
-                        updated_count += 1
-                        print(f"✅ 已更新 Dockerfile 包安装段，共 {len(package_lines)} 个包")
-            
+
             if updated_content != content:
                 with open(self.build_script_path, 'w', encoding='utf-8') as f:
                     f.write(updated_content)
@@ -413,7 +325,7 @@ class HomeAssistantVersionSyncer:
         for key in ["home_assistant", "matter_server"]:
             if key in versions:
                 print(f"    {key.upper()}: {versions[key]}")
-        # Frontend 版本（从 requirements.txt 获取）
+        # Frontend 版本（从 requirements_all.txt 获取）
         if "home-assistant-frontend" in versions:
             print(f"    FRONTEND: {versions['home-assistant-frontend']}")
         # requirements 指定包
@@ -421,18 +333,14 @@ class HomeAssistantVersionSyncer:
         for name in self.package_sources["requirements_packages"]["packages"]:
             if name in versions:
                 print(f"    {name}: {versions[name]}")
-        # requirements_all 指定包
+        # requirements_all 全量包
         print("  📦 requirements_all 版本:")
-        for name in self.package_sources["requirements_all_packages"]["packages"]:
-            if name in versions:
-                print(f"    {name}: {versions[name]}")
-        # Dockerfile 段与逐包
-        if "dockerfile_packages" in versions and versions["dockerfile_packages"]:
-            print("  🐳 Dockerfile 包列表:")
-            for pkg, ver in versions["dockerfile_packages"].items():
-                print(f"    {pkg}: {ver}")
-        if "dockerfile_package_section" in versions:
-            print("  🐳 Dockerfile 原始段: 已提取")
+        for name in sorted(versions):
+            if name in ("home_assistant", "matter_server", "home-assistant-frontend"):
+                continue
+            if name in self.package_sources["requirements_packages"]["packages"]:
+                continue
+            print(f"    {name}: {versions[name]}")
     
     def run_sync(self, target_version=None, dry_run=False):
         """运行完整版本同步"""
