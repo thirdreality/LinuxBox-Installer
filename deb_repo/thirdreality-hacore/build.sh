@@ -63,19 +63,21 @@ while [[ "$#" -gt 0 ]]; do
 done
 
 # 全局定义版本号
-export HOME_ASSISTANT_VERSION="2026.10.4"
+export HOME_ASSISTANT_VERSION="2026.11.3"
 
-#home-assistant-frontend==20250509.0
-export FRONTEND_VERSION="20260930.5" 
+#home-assistant-frontend==20261028.8
+export FRONTEND_VERSION="20261028.8" 
 
 # HA 2026.7 起，matter 集成的客户端库从 python-matter-server 改名拆分为
 # matter-python-client + matter-ble-proxy（见 core matter/manifest.json）。
-export MATTER_PYTHON_CLIENT_VERSION="1.4.0"
-export MATTER_BLE_PROXY_VERSION="0.7.1"
+# 这两个包和下面的 matter.js server 都出自 matter-js/matterjs-server 仓库，
+# 版本号各自独立（客户端跟随 HA 的 manifest 钉版，服务端跟随 matterjs 发布）。
+export MATTERJS_PYTHON_CLIENT_VERSION="1.5.5"
+export MATTERJS_BLE_PROXY_VERSION="0.7.1"
 
 # 服务端已从 python-matter-server[server] 迁移到 Node.js 的 matter.js server
 # (npm 包名 matter-server)。系统（armbian/buildroot）自带 Node.js 24.x。
-export MATTER_SERVER_NPM_VERSION="1.5.5"
+export MATTERJS_SERVER_VERSION="1.6.1"
 # 允许离线/局域网环境覆盖 npm 源（例如内网 registry 或 npmmirror 镜像）。
 # 只有外网不通、但内网有镜像时设置它即可；已安装则完全不联网。
 NPM_REGISTRY_URL="${NPM_REGISTRY_URL:-}"
@@ -156,8 +158,8 @@ else
 fi
 
 # 检查是否设置了 Home Assistant 和其他版本号
-if [ -z "$HOME_ASSISTANT_VERSION" ] || [ -z "$FRONTEND_VERSION" ] || [ -z "$MATTER_SERVER_NPM_VERSION" ]; then
-    print_error "One or more version variables are not set. Please set HOME_ASSISTANT_VERSION, FRONTEND_VERSION, and MATTER_SERVER_NPM_VERSION."
+if [ -z "$HOME_ASSISTANT_VERSION" ] || [ -z "$FRONTEND_VERSION" ] || [ -z "$MATTERJS_SERVER_VERSION" ]; then
+    print_error "One or more version variables are not set. Please set HOME_ASSISTANT_VERSION, FRONTEND_VERSION, and MATTERJS_SERVER_VERSION."
     exit 1
 fi
 
@@ -213,27 +215,27 @@ if [ ! -e "${home_assistant_path}/bin/hass" ]; then
         go2rtc-client==0.4.0 \
         ha-ffmpeg==3.2.2 \
         hassil==3.12.1 \
-        home-assistant-intents==2026.10.6 \
+        home-assistant-intents==2026.10.27 \
         mutagen==1.48.1 \
         pymicro-vad==1.0.1 \
         pyspeex-noise==1.0.2
 
-    ${UV_INSTALLED_COMMAND} music-assistant-client==1.5.1
+    ${UV_INSTALLED_COMMAND} music-assistant-client==1.6.0
 
     #以下是一个强制换行符号
-    ${UV_INSTALLED_COMMAND} universal-silabs-flasher==1.1.0 ha-silabs-firmware-client==0.3.0 psutil-home-assistant==0.0.1
+    ${UV_INSTALLED_COMMAND} universal-silabs-flasher==1.3.0 ha-silabs-firmware-client==0.4.0 pygbl==1.2.0 psutil-home-assistant==0.0.1
     
     # homeassistant.components.matter
     # HA 2026.7 起 matter 集成客户端库改名拆分（服务端改用 Node.js matter.js server）。
-    ${UV_INSTALLED_COMMAND} matter-python-client==1.4.0 matter-ble-proxy==0.7.1
+    ${UV_INSTALLED_COMMAND} matter-python-client=="$MATTERJS_PYTHON_CLIENT_VERSION" matter-ble-proxy=="$MATTERJS_BLE_PROXY_VERSION"
 
     # homeassistant.components.thread
-    ${UV_INSTALLED_COMMAND} python-otbr-api==3.0.0 pyroute2==0.9.6
+    ${UV_INSTALLED_COMMAND} python-otbr-api==3.1.0 pyroute2==0.9.6
 
     # homeassistant.components.zha
     # 注意：zha 2.0.0 依赖 zigpy 2.0.0，而 zigpy 2.0.0 要求 serialx>=1.4.0（旧的 0.6.2 会冲突）。
     # zha-quirks 是 zha 运行期必需（旧流程靠首启预热补装），这里显式固定以便一次装全。
-    ${UV_INSTALLED_COMMAND} zha==2.3.1 zha-quirks==2.3.0 serialx==1.11.0
+    ${UV_INSTALLED_COMMAND} zha==2.4.3 zha-quirks==2.4.1 serialx==1.15.1
 
     # zigpy-cli 默认会拉入 zigpy-zboss，而 zigpy-zboss (2.0.3) 约束 zigpy<2，与 HA 2026.7
     # 的 zha 2.0.0（需 zigpy 2.0）冲突，会导致 zha 装不上。我们不支持 zboss 无线，
@@ -245,11 +247,11 @@ if [ ! -e "${home_assistant_path}/bin/hass" ]; then
     #以下是从首次启动日志中获取的，关键字：[homeassistant.util.package]
     ${UV_INSTALLED_COMMAND} ha-ffmpeg==3.2.2
     ${UV_INSTALLED_COMMAND} aiousbwatcher==1.1.2
-    ${UV_INSTALLED_COMMAND} async-upnp-client==0.48.2
+    ${UV_INSTALLED_COMMAND} async-upnp-client==0.49.0
     ${UV_INSTALLED_COMMAND} aiodhcpwatcher==1.2.7
     ${UV_INSTALLED_COMMAND} aiodiscover==3.3.2
     ${UV_INSTALLED_COMMAND} hassil==3.12.1
-    ${UV_INSTALLED_COMMAND} home-assistant-intents==2026.10.6
+    ${UV_INSTALLED_COMMAND} home-assistant-intents==2026.10.27
     ${UV_INSTALLED_COMMAND} mutagen==1.48.1
     ${UV_INSTALLED_COMMAND} bleak==3.0.2
     ${UV_INSTALLED_COMMAND} bluetooth-adapters==2.4.0
@@ -257,27 +259,27 @@ if [ ! -e "${home_assistant_path}/bin/hass" ]; then
     ${UV_INSTALLED_COMMAND} pymicro-vad==1.0.1
     ${UV_INSTALLED_COMMAND} pyspeex-noise==1.0.2
     ${UV_INSTALLED_COMMAND} PyTurboJPEG==1.8.3
-    ${UV_INSTALLED_COMMAND} radios==1.0.0
-    ${UV_INSTALLED_COMMAND} universal-silabs-flasher==1.1.0
-    ${UV_INSTALLED_COMMAND} ha-silabs-firmware-client==0.3.0
+    ${UV_INSTALLED_COMMAND} radios==2.0.1
+    ${UV_INSTALLED_COMMAND} universal-silabs-flasher==1.3.0
+    ${UV_INSTALLED_COMMAND} ha-silabs-firmware-client==0.4.0
     ${UV_INSTALLED_COMMAND} gTTS==2.5.4
     ${UV_INSTALLED_COMMAND} av==19.0.0
     ${UV_INSTALLED_COMMAND} go2rtc-client==0.4.0
     ${UV_INSTALLED_COMMAND} PyNaCl==1.6.2
-    ${UV_INSTALLED_COMMAND} aioesphomeapi==46.6.0
+    ${UV_INSTALLED_COMMAND} aioesphomeapi==46.25.0
     ${UV_INSTALLED_COMMAND} esphome-dashboard-api==1.4.0
     ${UV_INSTALLED_COMMAND} bleak-esphome==4.0.0
     ${UV_INSTALLED_COMMAND} paho-mqtt==2.1.0
     ${UV_INSTALLED_COMMAND} aioruuvigateway==0.1.0
-    ${UV_INSTALLED_COMMAND} aioshelly==13.34.1
+    ${UV_INSTALLED_COMMAND} aioshelly==14.0.1
     ${UV_INSTALLED_COMMAND} ibeacon-ble==1.2.0
     ${UV_INSTALLED_COMMAND} kegtron-ble==1.0.2
-    ${UV_INSTALLED_COMMAND} xiaomi-ble==1.16.1    
+    ${UV_INSTALLED_COMMAND} xiaomi-ble==1.21.2
     ${UV_INSTALLED_COMMAND} numpy==2.3.2
     ${UV_INSTALLED_COMMAND} pyotp==2.10.0
     ${UV_INSTALLED_COMMAND} PyQRCode==1.2.1
     ${UV_INSTALLED_COMMAND} pyatv==0.18.0
-    ${UV_INSTALLED_COMMAND} PySwitchbot==2.9.0
+    ${UV_INSTALLED_COMMAND} PySwitchbot==3.1.0
     ${UV_INSTALLED_COMMAND} cached-ipaddress==1.1.2
     ${UV_INSTALLED_COMMAND} bluetooth-data-tools==1.29.24
     ${UV_INSTALLED_COMMAND} dbus-fast==5.0.22
@@ -287,15 +289,15 @@ if [ ! -e "${home_assistant_path}/bin/hass" ]; then
     # HA 也会处理 after_dependencies 的依赖：matter/otbr/zha/bluetooth 都把 hassio 列为
     # after_dependency，所以首启时会现装 hassio 的 aiohasupervisor（离线则这些集成全部加载失败）。
     # conversation（gazetteer-matcher）与 cloud（openai）由 default_config 拉入，同理。
-    ${UV_INSTALLED_COMMAND} aiohasupervisor==0.6.0
+    ${UV_INSTALLED_COMMAND} aiohasupervisor==0.8.1
     ${UV_INSTALLED_COMMAND} gazetteer-matcher==1.1.0
-    ${UV_INSTALLED_COMMAND} openai==3.10.0
+    ${UV_INSTALLED_COMMAND} openai==3.26.0
 
-    # HA 2026.10.4 首启预热实测下载（infrared/radio_frequency 为实体集成，总会加载；
+    # HA 2026.11.3 首启预热实测下载（infrared/radio_frequency 为实体集成，总会加载；
     # getmac 由 upnp/dlna_dmr 发现局域网路由器时拉入）
-    ${UV_INSTALLED_COMMAND} infrared-protocols==10.1.0
+    ${UV_INSTALLED_COMMAND} infrared-protocols==10.5.0
     ${UV_INSTALLED_COMMAND} rf-protocols==4.3.0
-    ${UV_INSTALLED_COMMAND} getmac==0.9.5
+    ${UV_INSTALLED_COMMAND} getmac==0.9.6
     ${UV_INSTALLED_COMMAND} pysmlight==0.5.3 bleak-smlight==1.1.0
 
     #cd ${home_assistant_path}/lib64/python3.14/site-packages; python3 -m pip install git+https://github.com/bouffalolab/zigpy-blz/@dev
@@ -374,7 +376,7 @@ fi
 # 系统（armbian / buildroot）自带 Node.js 24.x，这里不打包 Node，仅安装 matter-server。
 # https://github.com/matter-js/matterjs-server
 if [ ! -e "${matter_server_entry}" ]; then
-    print_info "[2]Installing matter.js server (matter-server@${MATTER_SERVER_NPM_VERSION}) for hacore_${version}.deb ..."
+    print_info "[2]Installing matter.js server (matter-server@${MATTERJS_SERVER_VERSION}) for hacore_${version}.deb ..."
 
     # 校验 Node.js（matter-server 要求 >= 22.13）
     if ! command -v node >/dev/null 2>&1; then
@@ -406,8 +408,8 @@ if [ ! -e "${matter_server_entry}" ]; then
         NPM_ARGS+=(--registry "$NPM_REGISTRY_URL")
     fi
 
-    npm install "${NPM_ARGS[@]}" matter-server@"${MATTER_SERVER_NPM_VERSION}" || {
-        print_error "Failed to install matter-server@${MATTER_SERVER_NPM_VERSION} from npm"
+    npm install "${NPM_ARGS[@]}" matter-server@"${MATTERJS_SERVER_VERSION}" || {
+        print_error "Failed to install matter-server@${MATTERJS_SERVER_VERSION} from npm"
         exit 1
     }
 

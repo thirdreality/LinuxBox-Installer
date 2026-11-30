@@ -77,9 +77,9 @@ HA 运行时装包都带 `--constraint package_constraints.txt`。build.sh 装�
 | core 仓库 `requirements_all.txt`（对应 tag） | frontend、zha、matter-python-client、matter-ble-proxy、各集成依赖 |
 | core 仓库 `requirements.txt`（对应 tag） | 预留（当前目标包列表为空） |
 | core 仓库 `script/hassfest/docker/Dockerfile` | hassfest 工具链包段（见下方限制） |
-| npm registry `matter-server/latest` | matter.js 服务端版本 → `MATTER_SERVER_NPM_VERSION` |
+| npm registry `matter-server/latest` | matter.js 服务端版本 → `MATTERJS_SERVER_VERSION` |
 
-会被更新的目标：`export HOME_ASSISTANT_VERSION` / `MATTER_SERVER_NPM_VERSION` /
+会被更新的目标：`export HOME_ASSISTANT_VERSION` / `MATTERJS_SERVER_VERSION` /
 `FRONTEND_VERSION`、build.sh 中形如 `pkg==x.y.z` 的行，以及
 `prebuild/DEBIAN/control` 的 `Version:`。
 
@@ -105,7 +105,7 @@ HA 运行时装包都带 `--constraint package_constraints.txt`。build.sh 装�
 
 ### ⚠️ 已知限制 / 注意事项
 
-1. **matter.js 服务端（`MATTER_SERVER_NPM_VERSION`）取的是 npm `latest`，未与 HA 目标版本绑定。**
+1. **matter.js 服务端（`MATTERJS_SERVER_VERSION`）取的是 npm `latest`，未与 HA 目标版本绑定。**
    它来自 npm registry 的 `matter-server/latest`，与 HA venv 里客户端库
    `matter-python-client` / `matter-ble-proxy`（来自 `requirements_all.txt`）是两条线，
    可能不完全同步。当前显式 pin 在 `1.2.8`；同步到新 HA 版本后请 `git diff` 复核，

@@ -55,7 +55,7 @@
 ## 版本号位置（改版本时逐一核对）
 
 - `thirdreality-hacore`：`build.sh`（`HOME_ASSISTANT_VERSION`、`FRONTEND_VERSION`、
-  `MATTER_SERVER_NPM_VERSION`、`MATTER_PYTHON_CLIENT_VERSION` 等）+ `prebuild/DEBIAN/control` 的 `Version`。
+  `MATTERJS_SERVER_VERSION`、`MATTERJS_PYTHON_CLIENT_VERSION` 等）+ `prebuild/DEBIAN/control` 的 `Version`。
 - `thirdreality-music-assistant`：`build.sh` + `prebuild/DEBIAN/control`。
 - `thirdreality-zigbee-mqtt`：`build.sh`（herdsman/z2m 分支）+ `DEBIAN/control`。
 - `thirdreality-python3`：对应 build.sh + control；改动后联动检查各包 preinst 的 Python 校验。

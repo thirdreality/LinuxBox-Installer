@@ -28,7 +28,7 @@ class HomeAssistantVersionSyncer:
             "matter_server": {
                 "type": "npm_latest",
                 "package": "matter-server",
-                "pattern": r'export MATTER_SERVER_NPM_VERSION="([^"]*)"'
+                "pattern": r'export MATTERJS_SERVER_VERSION="([^"]*)"'
             },
             
             # 从 requirements.txt 获取的包
@@ -308,7 +308,7 @@ class HomeAssistantVersionSyncer:
             # 主要版本号 -> build.sh 中的 export 变量名映射
             main_version_vars = {
                 "home_assistant": "HOME_ASSISTANT_VERSION",
-                "matter_server": "MATTER_SERVER_NPM_VERSION",
+                "matter_server": "MATTERJS_SERVER_VERSION",
             }
 
             # 更新主要版本号
