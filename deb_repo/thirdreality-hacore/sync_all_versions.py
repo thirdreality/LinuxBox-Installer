@@ -379,18 +379,19 @@ class HomeAssistantVersionSyncer:
         try:
             build_success = self.update_versions_in_build_script(versions)
             control_success = False
-            
+
             # 更新 DEBIAN/control 文件版本
             if "home_assistant" in versions:
                 control_success = self.update_control_file_version(versions["home_assistant"])
-            
+
+            # 两个函数在"无需更新"时也返回 False，但那不是失败：版本已经对齐。
+            # 只有抛异常才算失败（由下面的 except 处理）。
             if build_success or control_success:
                 print("\n🎉 完整版本同步完成!")
-                print(f"💾 原始文件已备份到: {self.backup_path}")
-                return True
             else:
-                print("\n⚠️ 版本同步未完成")
-                return False
+                print("\n✅ 所有版本已是最新，无需修改")
+            print(f"💾 原始文件已备份到: {self.backup_path}")
+            return True
         except Exception as e:
             print(f"\n❌ 同步过程中出错: {e}")
             print("🔄 正在恢复备份...")
