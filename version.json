@@ -1,33 +1,46 @@
 {
   "channel": "stable",
+  "release": "2026.11.3",
   "homeassistant": {
-    "version": "2025.10.0",
+    "version": "2026.11.3",
     "python3": {
-      "version": "3.13.3",
-      "release": "2025.4.3"
+      "version": "3.14.6",
+      "release": "2026.7.4"
     },
     "hacore": {
-      "version": "2025.12.0",
-      "release": "2025.12.0"
+      "version": "2026.11.3",
+      "release": "2026.11.3"
     },
     "hacore-config": {
-      "version": "2025.9.0",
-      "release": "2025.9.0"
+      "version": "2025.10.0",
+      "release": "2025.12.0"
     },
     "otbr-agent": {
-      "version": "2025.08.25",
-      "release": "2025.6.7"
+      "version": "2026.11.0",
+      "release": "2026.10.4"
     },
     "zigbee-mqtt": {
-      "version": "2.7.0-rc",
-      "release": "2025.12.0"
+      "version": "2.14.3-rc",
+      "release": "2026.11.3"
+    },
+    "matter2mqtt": {
+      "version": "1.5.5-tr.3",
+      "release": "2026.10.4"
+    },
+    "music-assistant": {
+      "version": "2.9.9",
+      "release": "2026.7.4"
+    },
+    "board-firmware": {
+      "version": "1.14.01",
+      "release": "2025.11.0"
     },
     "thirdreality-bridge": {
       "version": "0.9.2",
       "release": "2025.12.0"
-    }    
+    }
   },
   "OpenHab": {
-    "version": "2025.5.0"
+    "version": "5.0.1"
   }
 }
