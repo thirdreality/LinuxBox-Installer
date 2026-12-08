@@ -191,18 +191,18 @@ flash_zigbee() {
     if [ -f "$SRC/partition_images/blz_whole_img.bin" ]; then
         echo "Found zigbee firmware source file"
         # Check if old firmware exists and calculate MD5
-        if [ -f "$DST/partition_1m_images/blz_whole_img.bin" ]; then
-            old_md5=$(md5sum "$DST/partition_1m_images/blz_whole_img.bin" | cut -d' ' -f1)
+        if [ -f "$DST/partition_images/blz_whole_img.bin" ]; then
+            old_md5=$(md5sum "$DST/partition_images/blz_whole_img.bin" | cut -d' ' -f1)
             echo "Old zigbee firmware MD5: $old_md5"
         else
             echo "No existing zigbee firmware found"
         fi
         
         # Copy new firmware
-        cp $SRC/partition_images/blz_whole_img.bin $DST/partition_1m_images/blz_whole_img.bin
+        cp $SRC/partition_images/blz_whole_img.bin $DST/partition_images/blz_whole_img.bin
         
         # Calculate new firmware MD5
-        new_md5=$(md5sum "$DST/partition_1m_images/blz_whole_img.bin" | cut -d' ' -f1)
+        new_md5=$(md5sum "$DST/partition_images/blz_whole_img.bin" | cut -d' ' -f1)
         echo "New zigbee firmware MD5: $new_md5"
         
         # Compare MD5s if old firmware existed
@@ -229,7 +229,7 @@ flash_zigbee() {
         # Execute flash command with system PATH to ensure python3 resolves to system interpreter
         chmod +x $DST/bl706_func.sh
         local bl706_env_path="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
-        PATH="$bl706_env_path" $DST/bl706_func.sh flash zigbee || true
+        PATH="$bl706_env_path" "$DST/bl706_func.sh" flash zigbee "$SRC/partition_images/blz_whole_img.bin" || true
 
         # Get BL702 info after flashing zigbee firmware
         echo "Getting BL702 info after zigbee firmware flash..."
@@ -262,17 +262,17 @@ flash_thread() {
     if [ -f "$SRC/partition_images/thread_whole_img.bin" ]; then
         echo "Found thread firmware source file"
         # Check if old firmware exists and calculate MD5
-        if [ -f "$DST/partition_1m_images/thread_whole_img.bin" ]; then
-            old_md5=$(md5sum "$DST/partition_1m_images/thread_whole_img.bin" | cut -d' ' -f1)
+        if [ -f "$DST/partition_images/thread_whole_img.bin" ]; then
+            old_md5=$(md5sum "$DST/partition_images/thread_whole_img.bin" | cut -d' ' -f1)
             echo "Old thread firmware MD5: $old_md5"
         else
             echo "No existing thread firmware found"
         fi
         
         # Copy new firmware
-        cp $SRC/partition_images/thread_whole_img.bin $DST/partition_1m_images/thread_whole_img.bin
+        cp $SRC/partition_images/thread_whole_img.bin $DST/partition_images/thread_whole_img.bin
         # Calculate new firmware MD5
-        new_md5=$(md5sum "$DST/partition_1m_images/thread_whole_img.bin" | cut -d' ' -f1)
+        new_md5=$(md5sum "$DST/partition_images/thread_whole_img.bin" | cut -d' ' -f1)
         echo "New thread firmware MD5: $new_md5"
         
         # Compare MD5s if old firmware existed
@@ -297,7 +297,7 @@ flash_thread() {
         # Execute flash command with system PATH to ensure python3 resolves to system interpreter
         chmod +x $DST/bl706_func.sh
         local bl706_env_path="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
-        PATH="$bl706_env_path" $DST/bl706_func.sh flash thread || true
+        PATH="$bl706_env_path" "$DST/bl706_func.sh" flash thread "$SRC/partition_images/thread_whole_img.bin" || true
 
         # Get RCP version after flashing thread firmware
         echo "Getting RCP version after thread firmware flash..."
