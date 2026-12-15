@@ -8,8 +8,18 @@ import asyncio
 import json
 import os
 import subprocess
+import sys
 from datetime import datetime
 import uuid
+
+# HA's config root. Both writers below land inside its .storage directory, which
+# only Home Assistant creates -- and only once it has actually run. When otbr-agent
+# is installed on its own (or installed before hacore), that directory does not
+# exist yet, so every write used to fail with FileNotFoundError. It went unnoticed
+# while hacore was always installed alongside, because HA had already created the
+# tree by the time this script ran.
+HA_CONFIG_DIR = "/var/lib/homeassistant/homeassistant"
+HA_STORAGE_DIR = os.path.join(HA_CONFIG_DIR, ".storage")
 
 class OTBRError(Exception):
     pass
@@ -179,8 +189,8 @@ class OTBR:
 async def update_thread_core_config(self, border_agent_id) -> int:
     """/var/lib/homeassistant/homeassistant/.storage/core.config_entries"""
     try:
-        file_path = "/var/lib/homeassistant/homeassistant/.storage/core.config_entries"
-        
+        file_path = os.path.join(HA_STORAGE_DIR, "core.config_entries")
+
         # Check whether the file exists
         if not os.path.exists(file_path):
             print("core.config_entries file does not exist, ignoring...")
@@ -268,8 +278,14 @@ async def update_thread_core_config(self, border_agent_id) -> int:
 async def update_thread_database(self, border_agent_id, extended_address, active_dataset) -> int:
     """/var/lib/homeassistant/homeassistant/.storage/thread.datasets"""
     try:
-        file_path = "/var/lib/homeassistant/homeassistant/.storage/thread.datasets"
-        
+        file_path = os.path.join(HA_STORAGE_DIR, "thread.datasets")
+
+        # Unlike core.config_entries (which we only patch when HA already made it),
+        # this file is ours to create. HA has not necessarily run yet -- on a fresh
+        # otbr-agent install the whole .storage directory can be missing -- so make
+        # sure it exists before the write below.
+        os.makedirs(HA_STORAGE_DIR, exist_ok=True)
+
         # Check whether the file exists and already contains preferred_border_agent_id
         if os.path.exists(file_path):
             with open(file_path, 'r') as file:
@@ -316,12 +332,17 @@ async def update_thread_database(self, border_agent_id, extended_address, active
         print(f"Failed to update thread database: {e}")
         return -1  # failure
 
-async def main():
+async def main() -> int:
+    """Return a process exit code so postinst can tell success from failure.
+
+    Everything here used to be swallowed and the script always exited 0, so the
+    postinst check `if ! /usr/lib/thirdreality/otbr_database` could never fire --
+    which is why the missing-.storage failure below went unreported for so long.
+    """
     print("Initializing OTBR with command-line interface")
     api = OTBR(timeout=10)
 
     try:
-        # Get border agent ID
         border_agent_id = await api.get_border_agent_id()
         print("Current border agent ID:", border_agent_id.hex())
 
@@ -343,24 +364,30 @@ async def main():
         # Update configuration if active dataset exists
         if active_dataset is None:
             print("No active operation dataset.")
+            return 1
         else:
             # Update configuration files
             core_config_result = await update_thread_core_config(api, border_agent_id)
             database_result = await update_thread_database(api, border_agent_id, extended_address, active_dataset)
-          
-            print(f"Update thread core config result: {'Success' if core_config_result == 0 else 'Failed'}") 
+
+            print(f"Update thread core config result: {'Success' if core_config_result == 0 else 'Failed'}")
             print(f"Update thread database result: {'Success' if database_result == 0 else 'Failed'}")
-            
+            return 0 if core_config_result == 0 and database_result == 0 else 1
+
     except OTBRError as e:
         print(f"OTBR error: {e}")
+        return 1
     except GetBorderAgentIdNotSupportedError:
         print("Getting border agent ID is not supported.")
+        return 1
     except asyncio.TimeoutError:
         print("Request timeout.")
+        return 1
     except Exception as e:
         print(f"An error occurred: {e}")
+        return 1
 
 
 # Run the async main function
-asyncio.run(main())
+sys.exit(asyncio.run(main()))
 

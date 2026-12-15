@@ -262,6 +262,19 @@ restarts/upgrades the way the old "build but never tear down" version did:
    dataset was never created, and Thread came up `disabled` on first boot. The script
    uses the standard library only and runs under both the system python3 (3.11) and
    HA's (3.14).
+3a. **`otbr_database` creates HA's `.storage` directory if it is missing**: both
+   writers target `/var/lib/homeassistant/homeassistant/.storage/`, and that
+   directory belongs to Home Assistant — it only exists once HA has actually run.
+   `thread.datasets` is ours to create, so `update_thread_database()` now does
+   `os.makedirs(HA_STORAGE_DIR, exist_ok=True)` before writing. Before this,
+   installing otbr-agent without hacore (or before HA's first start) failed with
+   `FileNotFoundError`, Thread stayed disabled, and nothing was reported. The failure
+   was invisible because `main()` swallowed every exception and the script always
+   exited 0, so postinst's `if ! /usr/lib/thirdreality/otbr_database` warning could
+   never fire. `main()` now returns an exit code and the script ends with
+   `sys.exit(asyncio.run(main()))`, so that warning is real.
+   `core.config_entries` is still only patched when it already exists — creating it
+   would fabricate an empty HA config store and hide the fact that HA never ran.
 4. **The firewall can only really be verified on hardware**:
    `otbr-firewall.sh setup` genuinely writes ip6tables/ipset/NAT64 and needs `wpan0`
    to exist. On a machine with no Thread chip only `teardown` can be verified (a safe
