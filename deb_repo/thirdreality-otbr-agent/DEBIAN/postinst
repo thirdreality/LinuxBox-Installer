@@ -71,6 +71,7 @@ if [ "$1" = "configure" ]; then
     chmod +x /usr/lib/thirdreality/otbr-agent-init.sh  || true
     chmod +x /usr/lib/thirdreality/otbr_database       || true
     chmod +x /usr/lib/thirdreality/otbr-firewall.sh    || true
+    chmod +x /usr/lib/thirdreality/otbr-agent-configure.sh || true
 
     # --- systemd ---
     # The firewall is built and torn down in pairs by otbr-agent.service's

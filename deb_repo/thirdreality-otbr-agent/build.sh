@@ -2,7 +2,7 @@
 # =============================================================================
 # build.sh - ThirdReality OTBR Agent deb packaging script
 #
-# Target version: ot-br-posix v2026.11.0 (commit 76fb21d6, Thread 1.4, OTBR_MDNS=openthread)
+# Target version: ot-br-posix v2026.12.0 (commit 5b0d7319, Thread 1.4, OTBR_MDNS=openthread)
 #
 # Main differences from the pre-v2026.07.0 layout:
 #   - Build flow: setup -> bootstrap + cmake-build
@@ -35,6 +35,24 @@
 #     OPENTHREAD_CONFIG_MULTICAST_DNS_AUTO_ENABLE_ON_INFRA_IF 0 because its
 #     startup script enables mDNS by hand; we have no such script, so our header
 #     deliberately does not follow.
+#
+# v2026.11.0 -> v2026.12.0 notes:
+#   - Upstream removed the pf-backend marker install (src/agent/CMakeLists.txt).
+#     The pf backend is macOS-only and we never built it, but the marker was in
+#     STAGED_FILES, so the manifest check would abort the build. Removed.
+#   - The nftables-backend marker is still installed unconditionally and stays
+#     in the manifest.
+#   - No CMake option, bootstrap or systemd unit changes. The unit templates and
+#     /etc/default templates are unchanged from v2026.11.0 apart from the
+#     OTBR_THREAD_IF_NAME / OTBR_SERVICE_TREL_URL substitution, which we do not
+#     use (we ship our own defaults file).
+#   - Linux prefix route metric now defaults to 1 (was the kernel default 256),
+#     via OPENTHREAD_POSIX_CONFIG_NETIF_PREFIX_ROUTE_METRIC in the generated
+#     posix config header. Our own HA header still sets 64, which wins because
+#     it is included as OT_PROJECT_CONFIG. That is intentional: 64 keeps the
+#     Thread route below NetworkManager's learned RA routes, which is what the
+#     HA header was written for.
+#   - The HA app's stable track is still v2026.11.0; v2026.12.0 is its beta.
 # =============================================================================
 
 set -euo pipefail
@@ -58,7 +76,7 @@ output_dir="${current_dir}/output"
 # manifest can be checked against what was actually installed.
 staging_dir="${current_dir}/staging"
 
-COMMIT="76fb21d666a41050b43f8eaabc30e71d9d75d9fd"   # tag v2026.11.0
+COMMIT="5b0d73192274a325a311e2569c5324d244beabaf"   # tag v2026.12.0
 SRC_DIR="${current_dir}/ot-br-posix"
 # npm mirror (the web gui frontend's npm install uses a local mirror; the default
 # registry times out from here)
@@ -152,7 +170,8 @@ otbr_uninstall() {
         rm -f /usr/lib/thirdreality/hubv3-otbr-agent.sh \
               /usr/lib/thirdreality/otbr-agent-init.sh \
               /usr/lib/thirdreality/otbr_database \
-              /usr/lib/thirdreality/otbr-firewall.sh
+              /usr/lib/thirdreality/otbr-firewall.sh \
+              /usr/lib/thirdreality/otbr-agent-configure.sh
         # The directory itself is always kept (not even an rmdir): it is a shared
         # landing spot for several packages and the image, it is not clear who
         # created it or who should reclaim it, and leaving an empty directory costs
@@ -347,12 +366,15 @@ STAGED_FILES=(
     usr/sbin/ot-ctl
     usr/lib/systemd/system/otbr-agent.service
     usr/lib/systemd/system/otbr-web.service
-    # Firewall-backend markers (new in v2026.10.0). Installed unconditionally and
-    # contain 0 for us, since both OTBR_NFTABLES and OTBR_PF are OFF; the legacy
-    # firewall scripts read them to confirm they still own the rules. Packaged so
-    # that a future build with -DOTBR_NFTABLES=ON cannot leave a stale 0 behind.
+    # Firewall-backend marker (new in v2026.10.0). Installed unconditionally and
+    # contains 0 for us, since OTBR_NFTABLES is OFF; the legacy firewall scripts
+    # read it to confirm they still own the rules. Packaged so that a future build
+    # with -DOTBR_NFTABLES=ON cannot leave a stale 0 behind.
+    #
+    # The pf-backend marker was here until v2026.12.0, which removed its install
+    # (the pf backend is macOS-only and we never built it). Listing it now would
+    # fail the forward manifest check below.
     usr/share/otbr/nftables-backend
-    usr/share/otbr/pf-backend
 )
 STAGED_DIRS=(
     usr/share/otbr-web
@@ -410,9 +432,13 @@ cp "${current_dir}/prebuild/hubv3-otbr-agent.sh"      "${output_dir}/usr/lib/thi
 cp "${current_dir}/prebuild/hubv3-otbr-agent.service"  "${output_dir}/usr/lib/systemd/system/"
 cp "${current_dir}/prebuild/otbr-agent-init.sh"        "${output_dir}/usr/lib/thirdreality/"
 cp "${current_dir}/prebuild/otbr_database"             "${output_dir}/usr/lib/thirdreality/"
+# Applies the TREL/NAT64/upstream-DNS switches the feature-flag build leaves
+# off; runs from otbr-agent.service's ExecStartPost (see the drop-in below).
+cp "${current_dir}/prebuild/otbr-agent-configure.sh"   "${output_dir}/usr/lib/thirdreality/"
 chmod +x "${output_dir}/usr/lib/thirdreality/hubv3-otbr-agent.sh"
 chmod +x "${output_dir}/usr/lib/thirdreality/otbr-agent-init.sh"
 chmod +x "${output_dir}/usr/lib/thirdreality/otbr_database"
+chmod +x "${output_dir}/usr/lib/thirdreality/otbr-agent-configure.sh"
 
 # --- Firewall script (builds/tears down ip6tables/ipset/NAT64, replacing the old
 #     init.d otbr-firewall) ---
@@ -438,6 +464,12 @@ Wants=otbr-web.service
 ExecStartPre=/usr/lib/thirdreality/otbr-agent-init.sh
 # Build and tear down the firewall in pairs on every start, so rules cannot accumulate
 ExecStartPre=/usr/lib/thirdreality/otbr-firewall.sh setup
+# Re-apply the runtime feature switches on every start. We build with
+# -DOTBR_FEATURE_FLAGS=ON and -DOTBR_DBUS=OFF, so Init() neither enables NAT64 /
+# upstream DNS nor leaves TREL on (see otbr-agent-configure.sh). ExecStartPost
+# rather than the hubv3 master script so a Restart=on-failure of the agent gets
+# them back too. The script waits for the agent's daemon socket itself.
+ExecStartPost=/usr/lib/thirdreality/otbr-agent-configure.sh
 ExecStopPost=/usr/lib/thirdreality/otbr-firewall.sh teardown
 EOF
 

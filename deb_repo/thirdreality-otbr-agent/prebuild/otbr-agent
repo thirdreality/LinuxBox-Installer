@@ -13,3 +13,9 @@ OTBR_THREAD_IF=wpan0
 OTBR_BACKBONE_IF=wlan0
 OTBR_FIREWALL=1
 OTBR_NAT64=1
+# TREL over the backbone interface (the trel:// URL in OTBR_AGENT_OPTS).
+# Read by otbr-agent-configure.sh (ExecStartPost), which enables it at runtime:
+# the agent is built with -DOTBR_FEATURE_FLAGS=ON, and that makes Init()
+# explicitly disable TREL (the feature-flag defaults are all false) instead of
+# leaving it to the stack.
+OTBR_TREL=1
