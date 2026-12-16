@@ -112,7 +112,7 @@ update_version_info() {
     echo "Updated VERSION to v${new_version_string}"
     echo "Updated VERSION_ID to ${new_version_id}"
     
-    # 在/var/log目录下创建更新记录文件
+    # Create an update record file under /var/log
     local update_record_file="/var/log/thirdreality-update-${component}-$(date +%Y%m%d-%H%M%S).log"
     {
         echo "=== ThirdReality Firmware Update Record ==="
