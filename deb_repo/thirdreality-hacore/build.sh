@@ -63,16 +63,16 @@ while [[ "$#" -gt 0 ]]; do
 done
 
 # 全局定义版本号
-export HOME_ASSISTANT_VERSION="2026.11.3"
+export HOME_ASSISTANT_VERSION="2026.12.2"
 
-#home-assistant-frontend==20261028.8
-export FRONTEND_VERSION="20261028.8" 
+#home-assistant-frontend==20261125.5
+export FRONTEND_VERSION="20261125.5"
 
 # HA 2026.7 起，matter 集成的客户端库从 python-matter-server 改名拆分为
 # matter-python-client + matter-ble-proxy（见 core matter/manifest.json）。
 # 这两个包和下面的 matter.js server 都出自 matter-js/matterjs-server 仓库，
 # 版本号各自独立（客户端跟随 HA 的 manifest 钉版，服务端跟随 matterjs 发布）。
-export MATTERJS_PYTHON_CLIENT_VERSION="1.5.5"
+export MATTERJS_PYTHON_CLIENT_VERSION="1.6.1"
 export MATTERJS_BLE_PROXY_VERSION="0.7.1"
 
 # 服务端已从 python-matter-server[server] 迁移到 Node.js 的 matter.js server
@@ -207,19 +207,19 @@ if [ ! -e "${home_assistant_path}/bin/hass" ]; then
 
     # Check it https://github.com/home-assistant/core/blob/master/script/hassfest/docker/Dockerfile
     ${UV_INSTALLED_COMMAND} \
-        pipdeptree==4.2.9 \
+        pipdeptree==4.2.15 \
         tqdm==4.70.1 \
-        ruff==0.17.3 \
+        ruff==0.17.5 \
         PyTurboJPEG==1.8.3 \
         go2rtc-client==0.4.0 \
         ha-ffmpeg==3.2.2 \
-        hassil==3.12.1 \
-        home-assistant-intents==2026.10.27 \
+        hassil==3.13.1 \
+        home-assistant-intents==2026.12.1 \
         mutagen==1.48.1 \
         pymicro-vad==1.0.1 \
         pyspeex-noise==1.0.2
 
-    ${UV_INSTALLED_COMMAND} music-assistant-client==1.6.0
+    ${UV_INSTALLED_COMMAND} music-assistant-client==1.8.1
 
     #以下是一个强制换行符号
     ${UV_INSTALLED_COMMAND} universal-silabs-flasher==1.3.0 ha-silabs-firmware-client==0.4.0 pygbl==1.2.0 psutil-home-assistant==0.0.1
@@ -234,7 +234,7 @@ if [ ! -e "${home_assistant_path}/bin/hass" ]; then
     # homeassistant.components.zha
     # 注意：zha 2.0.0 依赖 zigpy 2.0.0，而 zigpy 2.0.0 要求 serialx>=1.4.0（旧的 0.6.2 会冲突）。
     # zha-quirks 是 zha 运行期必需（旧流程靠首启预热补装），这里显式固定以便一次装全。
-    ${UV_INSTALLED_COMMAND} zha==2.4.3 zha-quirks==2.4.1 serialx==1.15.1
+    ${UV_INSTALLED_COMMAND} zha==2.5.2 zha-quirks==2.5.1 serialx==1.15.1
 
     # zigpy-cli 默认会拉入 zigpy-zboss，而 zigpy-zboss (2.0.3) 约束 zigpy<2，与 HA 2026.7
     # 的 zha 2.0.0（需 zigpy 2.0）冲突，会导致 zha 装不上。我们不支持 zboss 无线，
@@ -249,8 +249,8 @@ if [ ! -e "${home_assistant_path}/bin/hass" ]; then
     ${UV_INSTALLED_COMMAND} async-upnp-client==0.49.0
     ${UV_INSTALLED_COMMAND} aiodhcpwatcher==1.2.7
     ${UV_INSTALLED_COMMAND} aiodiscover==3.3.2
-    ${UV_INSTALLED_COMMAND} hassil==3.12.1
-    ${UV_INSTALLED_COMMAND} home-assistant-intents==2026.10.27
+    ${UV_INSTALLED_COMMAND} hassil==3.13.1
+    ${UV_INSTALLED_COMMAND} home-assistant-intents==2026.12.1
     ${UV_INSTALLED_COMMAND} mutagen==1.48.1
     ${UV_INSTALLED_COMMAND} bleak==3.0.2
     ${UV_INSTALLED_COMMAND} bluetooth-adapters==2.4.0
@@ -262,15 +262,15 @@ if [ ! -e "${home_assistant_path}/bin/hass" ]; then
     ${UV_INSTALLED_COMMAND} universal-silabs-flasher==1.3.0
     ${UV_INSTALLED_COMMAND} ha-silabs-firmware-client==0.4.0
     ${UV_INSTALLED_COMMAND} gTTS==2.5.4
-    ${UV_INSTALLED_COMMAND} av==19.0.0
+    ${UV_INSTALLED_COMMAND} av==19.0.2
     ${UV_INSTALLED_COMMAND} go2rtc-client==0.4.0
     ${UV_INSTALLED_COMMAND} PyNaCl==1.6.2
-    ${UV_INSTALLED_COMMAND} aioesphomeapi==46.25.0
+    ${UV_INSTALLED_COMMAND} aioesphomeapi==46.30.0
     ${UV_INSTALLED_COMMAND} esphome-dashboard-api==1.4.0
     ${UV_INSTALLED_COMMAND} bleak-esphome==4.0.0
     ${UV_INSTALLED_COMMAND} paho-mqtt==2.1.0
     ${UV_INSTALLED_COMMAND} aioruuvigateway==0.1.0
-    ${UV_INSTALLED_COMMAND} aioshelly==14.0.1
+    ${UV_INSTALLED_COMMAND} aioshelly==14.8.0
     ${UV_INSTALLED_COMMAND} ibeacon-ble==1.2.0
     ${UV_INSTALLED_COMMAND} kegtron-ble==1.0.2
     ${UV_INSTALLED_COMMAND} xiaomi-ble==1.21.2
@@ -278,26 +278,26 @@ if [ ! -e "${home_assistant_path}/bin/hass" ]; then
     ${UV_INSTALLED_COMMAND} pyotp==2.10.0
     ${UV_INSTALLED_COMMAND} PyQRCode==1.2.1
     ${UV_INSTALLED_COMMAND} pyatv==0.18.0
-    ${UV_INSTALLED_COMMAND} PySwitchbot==3.1.0
+    ${UV_INSTALLED_COMMAND} PySwitchbot==3.8.4
     ${UV_INSTALLED_COMMAND} cached-ipaddress==1.1.2
     ${UV_INSTALLED_COMMAND} bluetooth-data-tools==1.29.24
-    ${UV_INSTALLED_COMMAND} dbus-fast==5.0.22
-    ${UV_INSTALLED_COMMAND} habluetooth==7.1.2
+    ${UV_INSTALLED_COMMAND} dbus-fast==5.2.0
+    ${UV_INSTALLED_COMMAND} habluetooth==7.2.1
     ${UV_INSTALLED_COMMAND} file-read-backwards==2.0.0
 
     # HA 也会处理 after_dependencies 的依赖：matter/otbr/zha/bluetooth 都把 hassio 列为
     # after_dependency，所以首启时会现装 hassio 的 aiohasupervisor（离线则这些集成全部加载失败）。
     # conversation（gazetteer-matcher）与 cloud（openai）由 default_config 拉入，同理。
-    ${UV_INSTALLED_COMMAND} aiohasupervisor==0.8.1
+    ${UV_INSTALLED_COMMAND} aiohasupervisor==0.11.0
     ${UV_INSTALLED_COMMAND} gazetteer-matcher==1.1.0
     ${UV_INSTALLED_COMMAND} openai==3.26.0
 
     # HA 2026.11.3 首启预热实测下载（infrared/radio_frequency 为实体集成，总会加载；
     # getmac 由 upnp/dlna_dmr 发现局域网路由器时拉入）
-    ${UV_INSTALLED_COMMAND} infrared-protocols==10.5.0
+    ${UV_INSTALLED_COMMAND} infrared-protocols==10.9.0
     ${UV_INSTALLED_COMMAND} rf-protocols==4.3.0
     ${UV_INSTALLED_COMMAND} getmac==0.9.6
-    ${UV_INSTALLED_COMMAND} pysmlight==0.5.3 bleak-smlight==1.1.0
+    ${UV_INSTALLED_COMMAND} pysmlight==0.6.3 bleak-smlight==1.1.0
 
     #cd ${home_assistant_path}/lib64/python3.14/site-packages; python3 -m pip install git+https://github.com/bouffalolab/zigpy-blz/@dev
     cd ${home_assistant_path}/lib64/python3.14/site-packages; ${UV_INSTALLED_COMMAND} git+https://github.com/thirdreality/zigpy-blz/@main
