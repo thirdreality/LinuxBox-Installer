@@ -1,5 +1,7 @@
 #!/bin/bash
 # Before install/upgrade: stop the running service so the binary can be replaced.
+# (The service reads its binary from /opt/titan/bin, so it must be down before
+# dpkg unpacks a new one over it -- ETXTBSY otherwise.)
 
 if systemctl is-active --quiet gm3-server 2>/dev/null; then
     echo "Stopping gm3-server..."

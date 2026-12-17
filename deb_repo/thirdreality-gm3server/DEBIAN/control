@@ -12,5 +12,6 @@ Description: GM3Server - device-side server for ThirdReality LinuxBox (hubv3).
  cloud long-connection with Ed25519 self-attestation. Talks to the local
  mosquitto broker only; the Zigbee and Matter protocol stacks stay in
  zigbee2mqtt and matter2mqtt. The frontend is compiled into the binary, so
- there are no web assets on disk. This build has the libdatachannel P2P path
- left out: LAN access and the cloud long-connection work, WebRTC does not.
+ there are no web assets on disk. Installs under /opt/titan (bin/, share/,
+ automation/, data/). This build has the libdatachannel P2P path left out:
+ LAN access and the cloud long-connection work, WebRTC does not.

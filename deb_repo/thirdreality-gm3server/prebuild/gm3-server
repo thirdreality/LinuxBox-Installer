@@ -21,24 +21,29 @@ LOCAL_HTTP_PORT=8090
 # Device identity
 LOCAL_SUB_TYPE=HUBV3
 
-# Storage zones (upstream change device-storage-and-factory, unit 12; the
-# compiled-in defaults are the same since the 2026-12-16 staging rework, but
-# spell them out so the layout is visible in one place):
-#   firmware zone  /usr/share/gm3-server      -- replaced with the package, read-only at runtime
-#   system zone    /var/lib/gm3-server/permanent -- factory identity, survives factory reset
-#   user zone      /var/lib/gm3-server/runtime   -- accounts/scenes/history, wiped on factory reset
+# Storage zones (upstream change device-storage-and-factory, moved to /opt/titan
+# in GM staging 156d5b3; the compiled-in defaults are the same, but spell them
+# out so the layout is visible in one place):
+#   firmware zone  /opt/titan                -- replaced with the package, read-only at runtime
+#   system zone    /opt/titan/data/permanent -- factory identity, survives factory reset
+#   user zone      /opt/titan/data/runtime   -- accounts/scenes/history, wiped on factory reset
 # The service creates these on startup (paths_init), 0700.
-LOCAL_FW_DIR=/usr/share/gm3-server
-LOCAL_PERMANENT_DIR=/var/lib/gm3-server/permanent
-LOCAL_RUNTIME_DIR=/var/lib/gm3-server/runtime
+LOCAL_FW_DIR=/opt/titan
+LOCAL_PERMANENT_DIR=/opt/titan/data/permanent
+LOCAL_RUNTIME_DIR=/opt/titan/data/runtime
 
-# Legacy flat store (0.2.0's /var/lib/gm3-server). Startup migrate_run_once()
-# moves its files into the runtime zone subdirs, then it is never read again.
-# Keep pointing at it while upgrades from 0.2.0 must carry data over.
+# Legacy flat store from 0.2.0/0.3.0 (/var/lib/gm3-server). Startup
+# migrate_run_once() moves its files into the runtime zone subdirs, then it is
+# never read again. Empty means "nothing to migrate" -- the cross-directory
+# path then no-ops, which is right for a fresh install. Point it at the old
+# directory only while upgrading a device that still has data there.
 LOCAL_LEGACY_STORE_DIR=/var/lib/gm3-server
 
 # LOCAL_FACTORY_ID: unset means /etc/machine-id is used.
 #LOCAL_FACTORY_ID=
+
+# Optional: enable mDNS LAN discovery. Read once at startup; restart to apply.
+#LOCAL_MDNS_ENABLED=1
 
 # Debug-only overrides
 #LOCAL_CLOUD_URL=http://127.0.0.1:8443

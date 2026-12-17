@@ -10,18 +10,28 @@ Wants=mosquitto.service
 [Service]
 Type=simple
 EnvironmentFile=-/etc/default/gm3-server
-ExecStart=/usr/bin/gm3-server
+ExecStart=/opt/titan/bin/gm3_server
 Restart=on-failure
 RestartSec=5
 
-# Storage zones (see /etc/default/gm3-server). The whole /var/lib/gm3-server
-# tree holds device identity (private key, cloud deviceId in permanent/) and
-# user data (accounts/scenes in runtime/); deleting any of it makes the device
+# Resource limits, matching the upstream unit. Spelled out rather than relying
+# on the distribution's DefaultLimitNOFILE/DefaultTasksMax, which vary:
+#   LimitNOFILE=4096: listen socket + 16 CivetWeb workers + 64-deep pending
+#                     queue + WS long connections + MQTT/TLS/cloud client fds.
+#   TasksMax=512:     CivetWeb 17 + main loop + mDNS receiver + cloud heartbeat
+#                     threads is roughly 150; 512 leaves 3x headroom.
+LimitNOFILE=4096
+TasksMax=512
+
+# Storage zones live under /opt/titan (see /etc/default/gm3-server). The tree
+# holds device identity (private key, cloud deviceId in data/permanent) and user
+# data (accounts/scenes in data/runtime); deleting any of it makes the device
 # re-register, which the cloud rejects as already-bound, so prerm must never
 # remove it.
-StateDirectory=gm3-server
-StateDirectoryMode=0700
-WorkingDirectory=/var/lib/gm3-server
+# No StateDirectory=: the zones are /opt/titan/data/{permanent,runtime}, which
+# systemd's StateDirectory would map to /var/lib instead. The binary creates
+# them itself (paths_init, 0700).
+WorkingDirectory=/opt/titan
 
 [Install]
 WantedBy=multi-user.target

@@ -25,25 +25,37 @@
 # LS_ENV=local the compiled-in MQTT host is a developer's machine (10.1.0.14),
 # which must never reach a shipped device.
 #
-# Package layout (0.4.0 onward):
-#   /usr/bin/gm3-server                       binary (frontend embedded)
+# Package layout (0.4.0 onward, /opt/titan as of GM staging 156d5b3):
+#   /opt/titan/bin/gm3_server                 binary (frontend embedded)
+#   /opt/titan/share/ca/*.crt                 outbound TLS trust anchor
+#   /opt/titan/automation/*.lua               built-in automation rules
+#   /opt/titan/share/cloud/                   cloud-cmd verify pubkey slot
+#   /opt/titan/data/permanent/                system zone (created at runtime)
+#   /opt/titan/data/runtime/                  user zone (created at runtime)
 #   /usr/lib/systemd/system/gm3-server.service
 #   /etc/default/gm3-server                   conffile (zones, MQTT, port)
-#   /usr/share/gm3-server/share/ca/*.crt      outbound TLS trust anchor
-#   /usr/share/gm3-server/automation/*.lua    built-in automation rules
-# The last two are the upstream "firmware zone" (LOCAL_FW_DIR). Their subpaths
-# are fixed in the binary: paths.h resolves the anchor as
-# <fw>/share/ca/server-root-ca.crt and boot.c loads rules from <fw>/automation.
-# Getting either path wrong is not a build error -- the binary starts fine and
-# doctor silently gates the cloud off (L3, "不上云") -- so both are checked by
-# the smoke test documented in the commit that introduced this layout.
 #
-# Upgrade from 0.2.0/0.3.0: those ran a single flat store at
-# /var/lib/gm3-server. 0.4.0 splits it into permanent/ and runtime/ under the
-# same root and migrates the flat files on first start, but only if
-# LOCAL_LEGACY_STORE_DIR points at the old directory. The defaults file is a
-# conffile, so dpkg keeps the old copy; DEBIAN/postinst appends the zone
-# variables when they are missing.
+# /opt/titan is the upstream layout: it matches the Titan codebase and the
+# zigbee2mqtt convention (/opt/<name>/ with data under /opt/<name>/data).
+# The binary's compiled-in defaults already point there (config.h:
+# LOCAL_FW_DIR_DEFAULT=/opt/titan, LOCAL_PERMANENT_DIR_DEFAULT=/opt/titan/data/permanent,
+# LOCAL_RUNTIME_DIR_DEFAULT=/opt/titan/data/runtime), so the conffile only
+# repeats them to keep the layout visible in one place.
+#
+# The firmware-zone subpaths are fixed in the binary: paths.h resolves the
+# anchor as <fw>/share/ca/server-root-ca.crt and boot.c loads rules from
+# <fw>/automation. Getting either path wrong is not a build error -- the binary
+# starts fine and doctor silently gates the cloud off (L3, "不上云") -- so both
+# are checked by the smoke test documented in the commit that introduced this
+# layout.
+#
+# Upgrade from 0.2.0/0.3.0/0.4.0-at-/usr: those ran out of /usr/bin and kept a
+# flat store at /var/lib/gm3-server. This build moves everything under
+# /opt/titan. DEBIAN/preinst removes the old binary, unit and firmware-zone
+# files; /var/lib/gm3-server is left alone (it holds device identity) and the
+# binary's migrate_run_once() can still read it via LOCAL_LEGACY_STORE_DIR.
+# The defaults file is a conffile, so dpkg keeps the old copy; DEBIAN/postinst
+# rewrites it to the /opt/titan layout when it still names the old paths.
 # =============================================================================
 
 set -euo pipefail
@@ -144,15 +156,16 @@ print_info "binary arch: ${arch}"
 print_step "Step 3: assemble package"
 
 rm -rf "${output_dir}"
-mkdir -p "${output_dir}"/{DEBIAN,usr/bin,usr/lib/systemd/system,etc/default}
+mkdir -p "${output_dir}"/{DEBIAN,opt/titan/bin,usr/lib/systemd/system,etc/default}
 cp -R "${current_dir}/DEBIAN/." "${output_dir}/DEBIAN/"
 chmod 0755 "${output_dir}/DEBIAN"/{preinst,postinst,prerm}
 
-install -m 0755 "$BIN" "${output_dir}/usr/bin/gm3-server"
-strip "${output_dir}/usr/bin/gm3-server" 2>/dev/null || true
+install -m 0755 "$BIN" "${output_dir}/opt/titan/bin/gm3_server"
+strip "${output_dir}/opt/titan/bin/gm3_server" 2>/dev/null || true
 
 # Firmware zone: the A-class materials that ship with the package and are
-# read at runtime (see upstream share/README.md).
+# read at runtime (see upstream share/README.md). Upstream lands them at
+# /opt/titan/{share,automation}, i.e. directly under cfg_fw_dir().
 #   share/ca/server-root-ca.crt  outbound TLS trust anchor -- without it doctor
 #                                gates the cloud off (L3, "不上云") because
 #                                mandatory chain verification has no anchor.
@@ -163,26 +176,26 @@ strip "${output_dir}/usr/bin/gm3-server" 2>/dev/null || true
 #                                from cfg_fw_dir()/automation.
 #   share/cloud/                 cloud-cmd verify pubkey slot (upstream leaves it
 #                                to CI to inject; empty placeholder is fine)
-# LOCAL_FW_DIR in /etc/default/gm3-server points at this directory.
+# LOCAL_FW_DIR in /etc/default/gm3-server points at /opt/titan.
 if [[ -f "${GM3_SRC}/share/ca/server-root-ca.crt" ]]; then
-    install -d "${output_dir}/usr/share/gm3-server/share/ca"
+    install -d "${output_dir}/opt/titan/share/ca"
     install -m 0644 "${GM3_SRC}/share/ca/server-root-ca.crt" \
-                    "${output_dir}/usr/share/gm3-server/share/ca/"
+                    "${output_dir}/opt/titan/share/ca/"
 else
     print_error "missing ${GM3_SRC}/share/ca/server-root-ca.crt"
     print_error "outbound TLS would have no trust anchor; refusing to package"
     exit 1
 fi
 if [[ -d "${GM3_SRC}/share/automation" ]]; then
-    install -d "${output_dir}/usr/share/gm3-server/automation"
+    install -d "${output_dir}/opt/titan/automation"
     install -m 0644 "${GM3_SRC}"/share/automation/*.lua \
-                    "${output_dir}/usr/share/gm3-server/automation/"
+                    "${output_dir}/opt/titan/automation/"
 fi
 if [[ -d "${GM3_SRC}/share/cloud" ]]; then
-    install -d "${output_dir}/usr/share/gm3-server/share/cloud"
+    install -d "${output_dir}/opt/titan/share/cloud"
     for f in "${GM3_SRC}"/share/cloud/*; do
         [[ -e "$f" ]] && install -m 0644 "$f" \
-                        "${output_dir}/usr/share/gm3-server/share/cloud/"
+                        "${output_dir}/opt/titan/share/cloud/"
     done
 fi
 

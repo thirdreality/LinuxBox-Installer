@@ -3,39 +3,71 @@ set -e
 
 if [ "$1" = "configure" ]; then
 
-    # 0700: the directory holds the device private key and cloud identity.
-    mkdir -p /var/lib/gm3-server
-    chmod 700 /var/lib/gm3-server
+    # Storage zones (upstream change device-storage-and-factory, moved to
+    # /opt/titan in GM staging 156d5b3):
+    #   /opt/titan/data/permanent  factory identity (survives factory reset)
+    #   /opt/titan/data/runtime    accounts/scenes/history (wiped on factory reset)
+    # The binary creates them itself at startup (paths_init, 0700); this only
+    # makes sure the parent exists so paths_init can create the leaves on a
+    # filesystem where /opt is writable but not yet populated.
+    mkdir -p /opt/titan/data
+    chmod 700 /opt/titan/data
 
-    # Upgrade path from 0.3.0 and earlier: those versions ran with
-    # LOCAL_STORE_DIR=/var/lib/gm3-server (one flat directory). 0.4.0 splits
-    # the store into zones under the same root:
-    #   permanent/  factory identity (survives factory reset)
-    #   runtime/    accounts/scenes/history (wiped on factory reset)
-    # The binary's startup migrate_run_once() moves the flat files into
-    # runtime/identity/ etc., but only when LOCAL_LEGACY_STORE_DIR points at the
-    # old directory. /etc/default/gm3-server is a conffile, so on upgrade dpkg
-    # keeps the operator's old copy -- which has LOCAL_STORE_DIR and none of the
-    # zone variables. Patch those variables in place if they are missing, so an
-    # upgrade does not silently leave the binary reading the flat root as the
-    # runtime zone (which would skip the migration and strand the data).
+    # The defaults file is a conffile, so on upgrade dpkg keeps the operator's
+    # old copy. Every release so far named different paths, so rewrite the
+    # storage-zone block rather than appending to it:
+    #   0.2.0/0.3.0  LOCAL_STORE_DIR=/var/lib/gm3-server (one flat directory)
+    #   0.4.0@/usr   LOCAL_FW_DIR=/usr/share/gm3-server,
+    #                LOCAL_{PERMANENT,RUNTIME}_DIR=/var/lib/gm3-server/{permanent,runtime}
+    #   0.4.0@/opt   LOCAL_FW_DIR=/opt/titan,
+    #                LOCAL_{PERMANENT,RUNTIME}_DIR=/opt/titan/data/{permanent,runtime}
+    # Leaving the old values in place is not a startup failure -- it silently
+    # reads and writes a different tree than the binary was built for, which is
+    # the hardest kind of mismatch to diagnose. So: if any storage-zone line is
+    # missing or still names the old layout, replace the whole block.
     DEFAULTS=/etc/default/gm3-server
     if [ -f "$DEFAULTS" ]; then
-        if ! grep -q '^LOCAL_RUNTIME_DIR=' "$DEFAULTS"; then
-            echo "[INFO] Adding storage-zone settings to $DEFAULTS (upgrade from a flat store)"
-            {
-                echo ""
-                echo "# Added on upgrade to 0.4.0: three storage zones under the same root."
-                echo "# The old flat store (/var/lib/gm3-server) is migrated on first start."
-                echo "LOCAL_FW_DIR=/usr/share/gm3-server"
-                echo "LOCAL_PERMANENT_DIR=/var/lib/gm3-server/permanent"
-                echo "LOCAL_RUNTIME_DIR=/var/lib/gm3-server/runtime"
-                echo "LOCAL_LEGACY_STORE_DIR=/var/lib/gm3-server"
-            } >> "$DEFAULTS"
+        if ! grep -q '^LOCAL_FW_DIR=/opt/titan$' "$DEFAULTS" \
+           || ! grep -q '^LOCAL_PERMANENT_DIR=/opt/titan/data/permanent$' "$DEFAULTS" \
+           || ! grep -q '^LOCAL_RUNTIME_DIR=/opt/titan/data/runtime$' "$DEFAULTS"; then
+            echo "[INFO] Rewriting storage-zone settings in $DEFAULTS for the /opt/titan layout"
+
+            # Drop any previous storage-zone lines (and the comments that
+            # introduced them) so the block is written exactly once.
+            sed -i '/^LOCAL_FW_DIR=/d;
+                    /^LOCAL_PERMANENT_DIR=/d;
+                    /^LOCAL_RUNTIME_DIR=/d;
+                    /^LOCAL_LEGACY_STORE_DIR=/d;
+                    /^# Added on upgrade to 0\.4\.0:/d;
+                    /^# The old flat store (\/var\/lib\/gm3-server) is migrated/d' "$DEFAULTS"
+
+            cat >> "$DEFAULTS" <<'EOF'
+
+# Storage zones (upstream change device-storage-and-factory; /opt/titan layout).
+#   firmware zone  /opt/titan                -- replaced with the package, read-only
+#   system zone    /opt/titan/data/permanent -- factory identity, survives factory reset
+#   user zone      /opt/titan/data/runtime   -- accounts/scenes/history, wiped on factory reset
+LOCAL_FW_DIR=/opt/titan
+LOCAL_PERMANENT_DIR=/opt/titan/data/permanent
+LOCAL_RUNTIME_DIR=/opt/titan/data/runtime
+
+# Legacy flat store from 0.2.0/0.3.0. Startup migrate_run_once() moves its files
+# into the runtime zone, then it is never read again. Point it at the old
+# directory only while upgrading a device that still has data there.
+LOCAL_LEGACY_STORE_DIR=/var/lib/gm3-server
+EOF
         fi
     fi
 
-    chmod +x /usr/bin/gm3-server || true
+    # Left behind by 0.4.0-at-/usr; harmless but stale.
+    if [ -d /usr/share/gm3-server ]; then
+        echo "[INFO] Removing the old firmware zone at /usr/share/gm3-server"
+        rm -rf /usr/share/gm3-server
+    fi
+    if [ -e /usr/bin/gm3-server ]; then
+        echo "[INFO] Removing the old binary at /usr/bin/gm3-server"
+        rm -f /usr/bin/gm3-server
+    fi
 
     systemctl daemon-reload
     systemctl enable gm3-server.service || true
