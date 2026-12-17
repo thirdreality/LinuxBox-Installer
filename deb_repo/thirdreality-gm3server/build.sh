@@ -206,13 +206,20 @@ install -m 0644 "${current_dir}/prebuild/gm3-server" \
                 "${output_dir}/etc/default/gm3-server"
 echo "/etc/default/gm3-server" > "${output_dir}/DEBIAN/conffiles"
 
-# Record what the binary was actually built from, so a deb can be traced back.
-{
-    echo "ls-env: ${LS_ENV}"
-    if git -C "${GM3_SRC}" rev-parse --git-dir >/dev/null 2>&1; then
-        echo "gm3-commit: $(git -C "${GM3_SRC}" log -1 --format=%H 2>/dev/null || echo unknown)"
-    fi
-} >> "${output_dir}/DEBIAN/control"
+# The source control file records which upstream commit this package is built
+# from, so the deb can be traced back without unpacking it. Verify it against
+# the tree actually being built rather than appending it here: appending would
+# let a stale value in DEBIAN/control ship silently, and the whole point is
+# that the recorded commit is true.
+recorded_commit=$(awk '/^gm3-commit:/{print $2}' "${current_dir}/DEBIAN/control")
+actual_commit=$(git -C "${GM3_SRC}" log -1 --format=%H 2>/dev/null || echo unknown)
+if [[ -n "${recorded_commit}" && "${recorded_commit}" != "${actual_commit}" ]]; then
+    print_error "DEBIAN/control records gm3-commit ${recorded_commit}"
+    print_error "but ${GM3_SRC} is at ${actual_commit}"
+    print_error "Update the Version/gm3-commit lines in DEBIAN/control, or check out the right commit."
+    exit 1
+fi
+print_info "gm3-commit: ${actual_commit}"
 
 # =============================================================================
 # Step 4: build the deb
