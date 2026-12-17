@@ -13,7 +13,7 @@ other debs work with either line.
 ### Python 3.14 (current)
 
 - python3_3.14.6.deb(3.14.6) [Download python3](https://github.com/thirdreality/LinuxBox-Installer/releases/download/2026.7.4/python3_3.14.6.deb)
-- hacore_2026.11.3.deb [Download hacore](https://github.com/thirdreality/LinuxBox-Installer/releases/download/2026.11.3/hacore_2026.11.3.deb)
+- hacore_2026.12.2.deb [Download hacore](https://github.com/thirdreality/LinuxBox-Installer/releases/download/2026.12.2/hacore_2026.12.2.deb)
 - music-assistant_2.9.9.deb [Download music-assistant](https://github.com/thirdreality/LinuxBox-Installer/releases/download/2026.7.4/music-assistant_2.9.9.deb)
 - matter2mqtt_1.5.5-tr.3.deb [Download matter2mqtt](https://github.com/thirdreality/LinuxBox-Installer/releases/download/2026.10.4/matter2mqtt_1.5.5-tr.3.deb)
 
