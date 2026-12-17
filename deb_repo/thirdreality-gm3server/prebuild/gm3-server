@@ -20,7 +20,23 @@ LOCAL_HTTP_PORT=8090
 
 # Device identity
 LOCAL_SUB_TYPE=HUBV3
-LOCAL_STORE_DIR=/var/lib/gm3-server
+
+# Storage zones (upstream change device-storage-and-factory, unit 12; the
+# compiled-in defaults are the same since the 2026-12-16 staging rework, but
+# spell them out so the layout is visible in one place):
+#   firmware zone  /usr/share/gm3-server      -- replaced with the package, read-only at runtime
+#   system zone    /var/lib/gm3-server/permanent -- factory identity, survives factory reset
+#   user zone      /var/lib/gm3-server/runtime   -- accounts/scenes/history, wiped on factory reset
+# The service creates these on startup (paths_init), 0700.
+LOCAL_FW_DIR=/usr/share/gm3-server
+LOCAL_PERMANENT_DIR=/var/lib/gm3-server/permanent
+LOCAL_RUNTIME_DIR=/var/lib/gm3-server/runtime
+
+# Legacy flat store (0.2.0's /var/lib/gm3-server). Startup migrate_run_once()
+# moves its files into the runtime zone subdirs, then it is never read again.
+# Keep pointing at it while upgrades from 0.2.0 must carry data over.
+LOCAL_LEGACY_STORE_DIR=/var/lib/gm3-server
+
 # LOCAL_FACTORY_ID: unset means /etc/machine-id is used.
 #LOCAL_FACTORY_ID=
 

@@ -24,6 +24,26 @@
 # LS_ENV is forced to staging/online rather than left at its default: with
 # LS_ENV=local the compiled-in MQTT host is a developer's machine (10.1.0.14),
 # which must never reach a shipped device.
+#
+# Package layout (0.4.0 onward):
+#   /usr/bin/gm3-server                       binary (frontend embedded)
+#   /usr/lib/systemd/system/gm3-server.service
+#   /etc/default/gm3-server                   conffile (zones, MQTT, port)
+#   /usr/share/gm3-server/share/ca/*.crt      outbound TLS trust anchor
+#   /usr/share/gm3-server/automation/*.lua    built-in automation rules
+# The last two are the upstream "firmware zone" (LOCAL_FW_DIR). Their subpaths
+# are fixed in the binary: paths.h resolves the anchor as
+# <fw>/share/ca/server-root-ca.crt and boot.c loads rules from <fw>/automation.
+# Getting either path wrong is not a build error -- the binary starts fine and
+# doctor silently gates the cloud off (L3, "不上云") -- so both are checked by
+# the smoke test documented in the commit that introduced this layout.
+#
+# Upgrade from 0.2.0/0.3.0: those ran a single flat store at
+# /var/lib/gm3-server. 0.4.0 splits it into permanent/ and runtime/ under the
+# same root and migrates the flat files on first start, but only if
+# LOCAL_LEGACY_STORE_DIR points at the old directory. The defaults file is a
+# conffile, so dpkg keeps the old copy; DEBIAN/postinst appends the zone
+# variables when they are missing.
 # =============================================================================
 
 set -euo pipefail
@@ -130,6 +150,41 @@ chmod 0755 "${output_dir}/DEBIAN"/{preinst,postinst,prerm}
 
 install -m 0755 "$BIN" "${output_dir}/usr/bin/gm3-server"
 strip "${output_dir}/usr/bin/gm3-server" 2>/dev/null || true
+
+# Firmware zone: the A-class materials that ship with the package and are
+# read at runtime (see upstream share/README.md).
+#   share/ca/server-root-ca.crt  outbound TLS trust anchor -- without it doctor
+#                                gates the cloud off (L3, "不上云") because
+#                                mandatory chain verification has no anchor.
+#                                The path is fixed in core/store/paths.h as
+#                                LS_KEY_TRUST_ROOT_CA_FW = "share/ca/...",
+#                                joined under cfg_fw_dir().
+#   automation/*.lua             built-in automation rules; boot.c loads them
+#                                from cfg_fw_dir()/automation.
+#   share/cloud/                 cloud-cmd verify pubkey slot (upstream leaves it
+#                                to CI to inject; empty placeholder is fine)
+# LOCAL_FW_DIR in /etc/default/gm3-server points at this directory.
+if [[ -f "${GM3_SRC}/share/ca/server-root-ca.crt" ]]; then
+    install -d "${output_dir}/usr/share/gm3-server/share/ca"
+    install -m 0644 "${GM3_SRC}/share/ca/server-root-ca.crt" \
+                    "${output_dir}/usr/share/gm3-server/share/ca/"
+else
+    print_error "missing ${GM3_SRC}/share/ca/server-root-ca.crt"
+    print_error "outbound TLS would have no trust anchor; refusing to package"
+    exit 1
+fi
+if [[ -d "${GM3_SRC}/share/automation" ]]; then
+    install -d "${output_dir}/usr/share/gm3-server/automation"
+    install -m 0644 "${GM3_SRC}"/share/automation/*.lua \
+                    "${output_dir}/usr/share/gm3-server/automation/"
+fi
+if [[ -d "${GM3_SRC}/share/cloud" ]]; then
+    install -d "${output_dir}/usr/share/gm3-server/share/cloud"
+    for f in "${GM3_SRC}"/share/cloud/*; do
+        [[ -e "$f" ]] && install -m 0644 "$f" \
+                        "${output_dir}/usr/share/gm3-server/share/cloud/"
+    done
+fi
 
 install -m 0644 "${current_dir}/prebuild/gm3-server.service" \
                 "${output_dir}/usr/lib/systemd/system/gm3-server.service"
