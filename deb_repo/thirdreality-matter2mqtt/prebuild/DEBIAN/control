@@ -1,5 +1,5 @@
 Package: thirdreality-matter2mqtt
-Version: 1.6.2-tr.1
+Version: 1.6.2-tr.2
 Section: utils
 Priority: optional
 Architecture: arm64
