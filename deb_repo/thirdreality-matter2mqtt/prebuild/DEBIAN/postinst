@@ -10,6 +10,8 @@ if [ "${1:-}" = "fix-dependency" ]; then
 fi
 
 install -d -m 0700 /var/lib/matter2mqtt
+# PAA 证书导入目录（matter-server --certificates-dir）
+install -d -m 0700 /var/lib/matter2mqtt/paa-import
 
 # Retire only the exact standalone prototype unit; never replace an operator's unit.
 legacy=/etc/systemd/system/matter-camera-test.service
