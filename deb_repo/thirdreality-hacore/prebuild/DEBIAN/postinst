@@ -72,6 +72,8 @@ create_directories() {
     mkdir -p /var/lib/homeassistant
     mkdir -p /var/lib/homeassistant/homeassistant
     mkdir -p /var/lib/homeassistant/matter_server
+    # PAA 证书导入目录（matter-server --certificates-dir）
+    mkdir -p /var/lib/homeassistant/matter_server/paa-import
     mkdir -p /var/lib/homeassistant/upgrade-logs
     
     # matter.js 会把 WiFi 凭据等敏感数据明文写入 matter_server/config/wal，

@@ -18,7 +18,7 @@ ExecStartPre=-/srv/homeassistant/bin/matter_server_lock_cleanup.sh /var/lib/home
 # We deliberately omit --bluetooth-adapter: noble's raw HCI socket fights bluetoothd
 # and the HA Bluetooth integration over hci0, which made bluetoothd drop the LE link
 # mid-commissioning (reproduced on real hardware).
-ExecStart=/usr/bin/node --enable-source-maps /srv/matter_server/node_modules/matter-server/dist/esm/MatterServer.js --storage-path /var/lib/homeassistant/matter_server --port 5580 --vendorid 4939 --fabricid 2 --ble-proxy --log-level info --log-file /var/lib/homeassistant/matter_server/matter_server.log
+ExecStart=/usr/bin/node --enable-source-maps /srv/matter_server/node_modules/matter-server/dist/esm/MatterServer.js --storage-path /var/lib/homeassistant/matter_server --port 5580 --vendorid 4939 --fabricid 2 --ble-proxy --certificates-dir /var/lib/homeassistant/matter_server/paa-import --enable-test-net-dcl --log-level info --log-file /var/lib/homeassistant/matter_server/matter_server.log
 Restart=on-failure
 RestartSec=15
 StartLimitInterval=300

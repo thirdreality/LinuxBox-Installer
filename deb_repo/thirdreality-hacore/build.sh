@@ -63,10 +63,10 @@ while [[ "$#" -gt 0 ]]; do
 done
 
 # 全局定义版本号
-export HOME_ASSISTANT_VERSION="2026.12.2"
+export HOME_ASSISTANT_VERSION="2026.12.4"
 
-#home-assistant-frontend==20261125.5
-export FRONTEND_VERSION="20261125.5"
+#home-assistant-frontend==20261125.7
+export FRONTEND_VERSION="20261125.7"
 
 # HA 2026.7 起，matter 集成的客户端库从 python-matter-server 改名拆分为
 # matter-python-client + matter-ble-proxy（见 core matter/manifest.json）。
@@ -77,7 +77,7 @@ export MATTERJS_BLE_PROXY_VERSION="0.7.1"
 
 # 服务端已从 python-matter-server[server] 迁移到 Node.js 的 matter.js server
 # (npm 包名 matter-server)。系统（armbian/buildroot）自带 Node.js 24.x。
-export MATTERJS_SERVER_VERSION="1.6.1"
+export MATTERJS_SERVER_VERSION="1.6.2"
 # 允许离线/局域网环境覆盖 npm 源（例如内网 registry 或 npmmirror 镜像）。
 # 只有外网不通、但内网有镜像时设置它即可；已安装则完全不联网。
 NPM_REGISTRY_URL="${NPM_REGISTRY_URL:-}"
@@ -270,7 +270,7 @@ if [ ! -e "${home_assistant_path}/bin/hass" ]; then
     ${UV_INSTALLED_COMMAND} bleak-esphome==4.0.0
     ${UV_INSTALLED_COMMAND} paho-mqtt==2.1.0
     ${UV_INSTALLED_COMMAND} aioruuvigateway==0.1.0
-    ${UV_INSTALLED_COMMAND} aioshelly==14.8.0
+    ${UV_INSTALLED_COMMAND} aioshelly==14.8.1
     ${UV_INSTALLED_COMMAND} ibeacon-ble==1.2.0
     ${UV_INSTALLED_COMMAND} kegtron-ble==1.0.2
     ${UV_INSTALLED_COMMAND} xiaomi-ble==1.21.2
@@ -429,6 +429,9 @@ print_info "Install help scripts and service ..."
 mkdir -p /var/lib/homeassistant
 mkdir -p /var/lib/homeassistant/homeassistant
 mkdir -p /var/lib/homeassistant/matter_server
+# PAA 证书导入目录（matter-server --certificates-dir）：放厂商自定义 PAA 证书，
+# 启动时导入 trust store，否则非 DCL 内置厂商的设备在 attestation 阶段会被拒绝。
+mkdir -p /var/lib/homeassistant/matter_server/paa-import
 
 if [ ! -f "/usr/local/bin/zigpy_help.sh" ]; then
     cp ${current_dir}/prebuild/zigpy_help.sh /usr/local/bin/zigpy_help.sh
