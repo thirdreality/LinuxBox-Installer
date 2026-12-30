@@ -11,6 +11,13 @@ fi
 
 install -d -m 0700 /var/lib/matter2mqtt
 
+# Retire only the exact standalone prototype unit; never replace an operator's unit.
+legacy=/etc/systemd/system/matter-camera-test.service
+if [ -f "$legacy" ] && [ ! -L "$legacy" ] && [ ! -e "$legacy.prototype" ] &&
+   [ "$(sha256sum "$legacy" | cut -d' ' -f1)" = bb0184830d1e0fe666b94c08463e3c20fbcfec732459e20bce963cdc5e5c58bf ]; then
+    mv "$legacy" "$legacy.prototype"
+fi
+
 /usr/bin/systemctl daemon-reload
 
 # matter2mqtt may be installed next to the native Home Assistant + matter-server stack; the

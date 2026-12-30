@@ -28,6 +28,7 @@ set -e
 # when its conflicting peer is absent, so disabling here would silently drop an enable state
 # an operator set on purpose. Restarting after the upgrade is postinst's decision.
 if [ -x /usr/bin/systemctl ]; then
+    /usr/bin/systemctl stop matter-camera-test.service 2>/dev/null || true
     /usr/bin/systemctl stop matter-ble-proxy.service 2>/dev/null || true
     /usr/bin/systemctl stop matter2mqtt.service      2>/dev/null || true
 fi

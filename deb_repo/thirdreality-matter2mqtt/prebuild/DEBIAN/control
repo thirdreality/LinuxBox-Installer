@@ -1,5 +1,5 @@
 Package: thirdreality-matter2mqtt
-Version: 1.6.2-tr.2
+Version: 1.6.2-tr.3
 Section: utils
 Priority: optional
 Architecture: arm64
@@ -14,3 +14,4 @@ Description: Matter-to-MQTT gateway (matter.js server fork + native MQTT bridge)
  matter-ble-proxy venv (bleak/BlueZ, Python 3.14 from thirdreality-python3), coexisting
  with bluetoothd. Node.js is taken from the system runtime (>=22.13). Connects to the
  system mosquitto (provided by zigbee2mqtt / the OS); does not install or configure it.
+ Includes an on-demand Matter camera MQTT test page (matter-camera-test).

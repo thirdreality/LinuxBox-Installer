@@ -270,6 +270,9 @@ cp ${matter2mqtt_path} ${output_dir}/opt/ -R
 cp /lib/systemd/system/matter2mqtt.service      ${output_dir}/lib/systemd/system/
 cp /lib/systemd/system/matter-ble-proxy.service ${output_dir}/lib/systemd/system/
 
+# Independent diagnostic tool, not part of the upstream server npm version.
+"${current_dir}/stage-camera.sh" "${output_dir}"
+
 chmod 0755 ${output_dir}/DEBIAN/preinst ${output_dir}/DEBIAN/postinst \
            ${output_dir}/DEBIAN/prerm   ${output_dir}/DEBIAN/postrm 2>/dev/null || true
 find "${output_dir}" -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true

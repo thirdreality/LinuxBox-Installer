@@ -56,6 +56,14 @@ matter-ble-proxy.service   python venv 的 matter-ble-proxy (bleak/BlueZ) ──
 
 ---
 
+## 摄像头测试服务（deb 1.6.2-tr.3 起）
+
+独立服务默认关闭。以 root 执行 `matter-camera-test start`，从可信局域网访问输出的 HTTP 地址（默认 5590）并输入访问码。可用 `status`、`code`、`reset-code`、`port 5591` 和 `stop`。第一次启动才生成访问码，保存在 `/var/lib/matter-camera-test/access.env`，升级保留。旧原型配置 `/etc/default/matter-camera-test` 不再读取。测试完成请停止服务。
+
+源文件在 matterjs-server 的 `utils/mqtt-camera`。发布前运行 `./update-camera.sh /path/to/matterjs-server/utils/mqtt-camera` 刷新随仓库提供的离线包 `prebuild/mqtt-camera.tar.gz`，再按正常流程构建。也可设置 `CAMERA_SOURCE` 为该源码目录的绝对路径进行开发构建。`stage-camera.sh` 只写打包目录，不更改当前设备的访问码和端口。
+
+---
+
 ## 构建
 
 低内存(~2GiB)机器上,`build.sh` 无条件调用 `../build_common.sh` 的 `tr_build_guard_start`
