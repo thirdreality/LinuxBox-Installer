@@ -1,5 +1,5 @@
 Package: thirdreality-gm3server
-Version: 0.6.0
+Version: 0.7.0
 Section: utils
 Priority: optional
 Architecture: arm64
@@ -16,4 +16,4 @@ Description: GM3Server - device-side server for ThirdReality LinuxBox (hubv3).
  automation/, data/). This build has the libdatachannel P2P path left out:
  LAN access and the cloud long-connection work, WebRTC does not.
 ls-env: staging
-gm3-commit: f499961718909268d4e383f311e1d92bfe3331f5
+gm3-commit: 8069c8f8eabf3e29fee12007acfba2c5639e9f88
